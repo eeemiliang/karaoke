@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121156";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121156";
-import { searchSongs, searchYouTube, findVersions, findOriginal } from "./search.js?v=202612121156";
-import { icons } from "./icons.js?v=202612121156";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121204";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121204";
+import { searchSongs, searchYouTube, findVersions, findOriginal } from "./search.js?v=202612121204";
+import { icons } from "./icons.js?v=202612121204";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -453,7 +453,7 @@ function renderResults() {
   $("results").innerHTML = results.map((r, i) => searchMode === "lyrics"
     ? `<button class="r-item" data-i="${i}">
         <span class="q-text"><b>${escapeHtml(r.title)}</b><small>${escapeHtml(r.artist)}${r.album ? " · " + escapeHtml(r.album) : ""}</small></span>
-        <span class="dur">${formatDuration(r.duration)}</span></button>`
+        <span class="dur">${r.hasSynced ? "" : '<span class="tag normal">無字幕</span> '}${formatDuration(r.duration)}</span></button>`
     : `<button class="r-item" data-i="${i}">
         <img class="thumb" src="${escapeHtml(r.thumb)}" alt="" loading="lazy">
         <span class="q-text"><b>${escapeHtml(r.videoTitle)}</b><small>${escapeHtml(r.channel)}</small></span></button>`

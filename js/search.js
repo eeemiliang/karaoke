@@ -1,6 +1,6 @@
 // 搜尋：LRCLIB（歌詞庫）＋ YouTube Data API
-import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121156";
-import { isKaraokeVideo } from "./queue.js?v=202612121156";
+import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121204";
+import { isKaraokeVideo } from "./queue.js?v=202612121204";
 
 const LRCLIB = "https://lrclib.net/api";
 
@@ -9,7 +9,7 @@ let converterPromise = null;
 export async function toTraditional(text) {
   if (!text) return text;
   try {
-    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121156").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121204").then((m) => m.Converter({ from: "cn", to: "tw" }));
     return (await converterPromise)(text);
   } catch (e) {
     console.warn("簡轉繁失敗", e);
@@ -30,7 +30,9 @@ export async function searchSongs(q) {
     if (!prev || (!prev.syncedLyrics && s.syncedLyrics)) seen.set(key, s);
   }
   const conv = await converterPromiseOrLoad();
-  return [...seen.values()].slice(0, 30).map((s) => ({
+  const uniq = [...seen.values()];
+  uniq.sort((a, b) => (b.syncedLyrics ? 1 : 0) - (a.syncedLyrics ? 1 : 0)); // 有同步歌詞的排前面
+  return uniq.slice(0, 30).map((s) => ({
     lrclibId: s.id,
     title: conv(s.trackName || ""),
     artist: conv(s.artistName || ""),
@@ -38,6 +40,14 @@ export async function searchSongs(q) {
     duration: s.duration || 0,
     hasSynced: !!s.syncedLyrics,
   }));
+}
+
+let simplifiedPromise = null;
+async function simplifiedConverter() {
+  try {
+    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612121204").then((m) => m.Converter({ from: "tw", to: "cn" }));
+    return await simplifiedPromise;
+  } catch { return (x) => x; }
 }
 
 async function converterPromiseOrLoad() {
@@ -58,15 +68,28 @@ export async function fetchLyrics({ lrclibId, title, artist, duration }, videoDu
         if (j.syncedLyrics) chosen = j;
       }
     }
-    // 指定的版本長度跟影片差太多（>4 秒）時，找找看有沒有長度更接近的版本
+    // 沒有同步歌詞、或長度跟影片差太多（>4 秒）時，換幾種關鍵字再找：
+    // 歌名＋歌手 → 只有歌名 → 簡體版的歌名＋歌手 → 簡體版的歌名（歌詞庫很多中文歌是簡體）
     if (title && (!chosen || (target && Math.abs((chosen.duration || 0) - target) > 4))) {
-      const r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(`${title} ${artist || ""}`.trim())}`);
-      if (r.ok) {
-        const key = norm(title);
-        const list = (await r.json()).filter((s) => s.syncedLyrics && (norm(s.trackName).includes(key) || key.includes(norm(s.trackName))));
-        if (target) list.sort((a, b) => Math.abs(a.duration - target) - Math.abs(b.duration - target));
+      const conv = await converterPromiseOrLoad();
+      const toS = await simplifiedConverter();
+      const key = norm(conv(title));
+      const queries = [...new Set([
+        `${title} ${artist || ""}`.trim(), title,
+        `${toS(title)} ${toS(artist || "")}`.trim(), toS(title),
+      ])];
+      for (const q of queries) {
+        const r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(q)}`);
+        if (!r.ok) continue;
+        const list = (await r.json()).filter((x) => {
+          if (!x.syncedLyrics) return false;
+          const n = norm(conv(x.trackName || ""));
+          return n && (n.includes(key) || key.includes(n));
+        });
+        if (target) list.sort((x, y) => Math.abs(x.duration - target) - Math.abs(y.duration - target));
         const best = list[0];
         if (best && (!chosen || Math.abs(best.duration - target) < Math.abs((chosen.duration || 0) - target))) chosen = best;
+        if (chosen && (!target || Math.abs((chosen.duration || 0) - target) <= 4)) break;
       }
     }
     return chosen ? { lrc: chosen.syncedLyrics, duration: chosen.duration || 0 } : null;

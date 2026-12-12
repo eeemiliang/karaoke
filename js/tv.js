@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121156";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612121156";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121156";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121156";
-import { icons } from "./icons.js?v=202612121156";
-import qrcode from "./vendor/qrcode.mjs?v=202612121156";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121204";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121204";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121204";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121204";
+import { icons } from "./icons.js?v=202612121204";
+import qrcode from "./vendor/qrcode.mjs?v=202612121204";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -320,7 +320,8 @@ async function startLyrics(song) {
     else if (song.isKaraoke && res?.duration && vd - res.duration > 1 && vd - res.duration <= 15) songOffset = Math.round((vd - res.duration) * 10) / 10;
   }
   lyricLines = parseLrc(await toTraditional(res?.lrc));
-  if (token !== lyricToken || !lyricLines.length) return;
+  if (token !== lyricToken) return;
+  if (!lyricLines.length) { toast("這首歌在歌詞庫找不到同步歌詞，這首沒有字幕"); return; }
   lyricsOn = lyricsEnabled;
   $("lyrics").hidden = !lyricsOn;
   $("playing").classList.toggle("with-lyrics", lyricsOn);
