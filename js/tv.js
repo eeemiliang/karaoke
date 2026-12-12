@@ -229,7 +229,7 @@ async function startSong(song) {
     player.unMute();
   }
   player.loadVideoById(song.videoId);
-  if (!song.isKaraoke) startLyrics(song);
+  startLyrics(song); // 伴唱版也疊字幕（底部模糊會蓋掉影片內原本的字幕）
   clearTimeout(startCheck);
   startCheck = setTimeout(() => {
     const st = player.getPlayerState?.();
@@ -312,7 +312,11 @@ async function startLyrics(song) {
     db.get(`ytcache/sync_${song.videoId}`).catch(() => null),
   ]);
   if (token !== lyricToken) return;
-  if (song.lyricsOffset == null && saved && typeof saved.offset === "number") songOffset = saved.offset;
+  if (song.lyricsOffset == null) {
+    if (saved && typeof saved.offset === "number") songOffset = saved.offset;
+    // 伴唱版常在開頭多一段歌名畫面：影片比歌詞版本長幾秒時，先把字幕往後推那麼多秒
+    else if (song.isKaraoke && res?.duration && vd - res.duration > 1 && vd - res.duration <= 15) songOffset = Math.round((vd - res.duration) * 10) / 10;
+  }
   lyricLines = parseLrc(await toTraditional(res?.lrc));
   if (token !== lyricToken || !lyricLines.length) return;
   lyricsOn = lyricsEnabled;

@@ -317,9 +317,9 @@ function sendControl(type) {
 }
 $("btnToggle").addEventListener("click", () => sendControl("toggle"));
 
-// 字幕對不上時的微調（只在「原唱 MV＋歌詞」的歌出現）
+// 字幕對不上時的微調（有找到同步歌詞的歌才出現）
 function renderSync() {
-  const show = !!(nowPlaying && !nowPlaying.isKaraoke && nowPlaying.hasLyrics);
+  const show = !!(nowPlaying && nowPlaying.hasLyrics);
   $("syncCard").hidden = !show;
   if (!show) return;
   const o = nowPlaying.lyricsOffset || 0;
@@ -456,7 +456,7 @@ function verHtml(kind, v) {
     return `<button class="ver${on}" data-kind="karaoke" ${v ? "" : "disabled"}>${thumb}
       <span class="v-text"><span class="v-name">伴唱版 <span class="tag rec">推薦</span></span>
       <span class="v-meta">${v ? escapeHtml(`${v.videoTitle} · ${v.channel}`) : "找不到伴唱版"}</span>
-      <span class="v-note blue">消音伴唱，歌詞在影片內</span></span>
+      <span class="v-note blue">消音伴唱，電視上疊加同步歌詞</span></span>
       <span class="radio">${on ? icons.check : ""}</span></button>`;
   }
   return `<button class="ver${on}" data-kind="original">${thumb}
