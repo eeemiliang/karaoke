@@ -8,17 +8,17 @@
 // 1) Firebase 設定（SETUP.md 第 1 步）
 //    在 Firebase 控制台複製的那一段 firebaseConfig，整段貼過來取代下面這段。
 export const firebaseConfig = {
-  apiKey: "請填入",
-  authDomain: "請填入",
-  databaseURL: "請填入",
-  projectId: "請填入",
-  storageBucket: "請填入",
-  messagingSenderId: "請填入",
-  appId: "請填入",
+  apiKey: "AIzaSyDvolA0sFl2P4nNdUI_kr1FE41grbdXxiA",
+  authDomain: "karaoke-1ce43.firebaseapp.com",
+  databaseURL: "https://karaoke-1ce43-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "karaoke-1ce43",
+  storageBucket: "karaoke-1ce43.firebasestorage.app",
+  messagingSenderId: "39107002558",
+  appId: "1:39107002558:web:a226c7681408bf544bdeef",
 };
 
 // 2) YouTube API 金鑰（SETUP.md 第 2 步）
-export const YOUTUBE_API_KEY = "請填入";
+export const YOUTUBE_API_KEY = "AIzaSyDLStYmIOgdvNS7p4lm5sPw1Rj0vYiy9-s";
 
 // ------------------------------------------------------------
 // 以下是進階選項，一般不用改
