@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121153";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121153";
-import { searchSongs, searchYouTube, findVersions, findOriginal } from "./search.js?v=202612121153";
-import { icons } from "./icons.js?v=202612121153";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121156";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121156";
+import { searchSongs, searchYouTube, findVersions, findOriginal } from "./search.js?v=202612121156";
+import { icons } from "./icons.js?v=202612121156";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -282,6 +282,7 @@ db.on(`${room}/members`, (m) => { membersCache = m || {}; renderQueue(); });
 
 function renderQueue() {
   $("queueCount").textContent = `共 ${queue.length} 首`;
+  if (typeof renderTabs === "function" && $("homeTabs") && !$("homeTabs").hidden) renderTabs();
   const pages = Math.max(1, Math.ceil(queue.length / PAGE_SIZE));
   page = Math.min(page, pages - 1);
   const slice = queue.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
@@ -318,9 +319,29 @@ function sendControl(type) {
 $("btnToggle").addEventListener("click", () => sendControl("toggle"));
 
 // 字幕對不上時的微調（有找到同步歌詞的歌才出現）
+let homeTab = "queue";
+function renderTabs() {
+  const hasLyrics = !!(nowPlaying && nowPlaying.hasLyrics);
+  if (!hasLyrics) homeTab = "queue";
+  $("homeTabs").hidden = !hasLyrics;
+  for (const b of $("homeTabs").children) {
+    b.classList.toggle("on", b.dataset.tab === homeTab);
+    if (b.dataset.tab === "queue") b.textContent = `待唱清單（${queue.length}）`;
+  }
+  $("tabQueue").hidden = homeTab !== "queue";
+  $("syncCard").hidden = homeTab !== "lyrics";
+  if (homeTab === "lyrics") renderLyricList(false);
+}
+$("homeTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  homeTab = b.dataset.tab;
+  renderTabs();
+});
+
 function renderSync() {
+  renderTabs();
   const show = !!(nowPlaying && nowPlaying.hasLyrics);
-  $("syncCard").hidden = !show;
   if (!show) return;
   const o = nowPlaying.lyricsOffset || 0;
   $("syncVal").textContent = o ? `目前調整 ${o > 0 ? "+" : ""}${o.toFixed(1)} 秒（會記住，下次同一首自動套用）` : "還沒調整";

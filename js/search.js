@@ -1,6 +1,6 @@
 // 搜尋：LRCLIB（歌詞庫）＋ YouTube Data API
-import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121153";
-import { isKaraokeVideo } from "./queue.js?v=202612121153";
+import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121156";
+import { isKaraokeVideo } from "./queue.js?v=202612121156";
 
 const LRCLIB = "https://lrclib.net/api";
 
@@ -9,7 +9,7 @@ let converterPromise = null;
 export async function toTraditional(text) {
   if (!text) return text;
   try {
-    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121153").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121156").then((m) => m.Converter({ from: "cn", to: "tw" }));
     return (await converterPromise)(text);
   } catch (e) {
     console.warn("簡轉繁失敗", e);
