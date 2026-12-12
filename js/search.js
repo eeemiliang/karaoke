@@ -1,6 +1,6 @@
 // 搜尋：LRCLIB（歌詞庫）＋ YouTube Data API
-import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121234";
-import { isKaraokeVideo } from "./queue.js?v=202612121234";
+import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121650";
+import { isKaraokeVideo } from "./queue.js?v=202612121650";
 
 const LRCLIB = "https://lrclib.net/api";
 
@@ -9,7 +9,7 @@ let converterPromise = null;
 export async function toTraditional(text) {
   if (!text) return text;
   try {
-    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121234").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121650").then((m) => m.Converter({ from: "cn", to: "tw" }));
     return (await converterPromise)(text);
   } catch (e) {
     console.warn("簡轉繁失敗", e);
@@ -45,7 +45,7 @@ export async function searchSongs(q) {
 let simplifiedPromise = null;
 async function simplifiedConverter() {
   try {
-    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612121234").then((m) => m.Converter({ from: "tw", to: "cn" }));
+    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612121650").then((m) => m.Converter({ from: "tw", to: "cn" }));
     return await simplifiedPromise;
   } catch { return (x) => x; }
 }
