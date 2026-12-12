@@ -197,4 +197,16 @@ h2 { font-size: 22px; }
 .delay-val b { font-size: 28px; font-weight: 900; color: var(--brand); }
 .card .link { align-self: flex-start; }
 
+/* 手機上的歌詞清單（點一句對齊） */
+.lyric-list {
+  max-height: 248px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  margin: 0 -6px; padding: 4px 0; scroll-behavior: smooth; overscroll-behavior: contain;
+}
+.lyric-list button {
+  text-align: left; padding: 9px 10px; border-radius: 10px; font-size: 16px; color: var(--text-secondary);
+}
+.lyric-list button:active { background: var(--bg-card-hover); }
+.lyric-list button.cur { color: var(--highlight); font-weight: 700; background: #ffd16614; }
+.lyric-list button.done { opacity: .55; }
+
 body.remote .demo-banner { bottom: auto; top: 4px; font-size: 11px; padding: 3px 10px; }

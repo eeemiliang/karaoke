@@ -325,7 +325,41 @@ function renderSync() {
   const o = nowPlaying.lyricsOffset || 0;
   $("syncVal").textContent = o ? `目前調整 ${o > 0 ? "+" : ""}${o.toFixed(1)} 秒（會記住，下次同一首自動套用）` : "還沒調整";
 }
-$("btnAlign").addEventListener("click", () => sendControl("lyricsAlign"));
+let lyricsData = null;
+let curLine = -1;
+db.on(`${room}/lyrics`, (v) => { lyricsData = v; renderLyricList(true); });
+db.on(`${room}/state/line`, (v) => { curLine = v ?? -1; renderLyricList(false); });
+
+function renderLyricList(rebuild) {
+  const box = $("lyricList");
+  const lines = lyricsData?.lines || [];
+  if (rebuild) {
+    box.innerHTML = lines.map((l) => `<button data-line="${l.i}">${escapeHtml(l.text)}</button>`).join("");
+  }
+  // 目前這句＝清單中最後一個「已開始」的句子
+  const curIdx = lines.filter((l) => l.i <= curLine).pop()?.i;
+  let curEl = null;
+  for (const el of box.children) {
+    const i = +el.dataset.line;
+    el.classList.toggle("cur", i === curIdx);
+    el.classList.toggle("done", curIdx != null && i < curIdx);
+    if (i === curIdx) curEl = el;
+  }
+  // 目前這句捲到清單第二行的位置
+  if (curEl && !userScrolling) box.scrollTop = curEl.offsetTop - box.offsetTop - curEl.offsetHeight;
+}
+let userScrolling = false;
+let scrollTimer;
+$("lyricList").addEventListener("touchstart", () => { userScrolling = true; clearTimeout(scrollTimer); }, { passive: true });
+$("lyricList").addEventListener("touchend", () => { scrollTimer = setTimeout(() => { userScrolling = false; }, 3000); }, { passive: true });
+$("lyricList").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-line]");
+  if (!b || !nowPlaying) return;
+  db.set(`${room}/control`, { type: "lyricsJump", line: +b.dataset.line, id: randomId(8), by: memberId, at: db.now() });
+  curLine = +b.dataset.line;
+  renderLyricList(false);
+  if (navigator.vibrate) navigator.vibrate(15);
+});
 for (const b of document.querySelectorAll("[data-shift]")) {
   b.addEventListener("click", () => {
     if (!nowPlaying) return;

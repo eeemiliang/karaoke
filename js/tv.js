@@ -283,6 +283,8 @@ function onControl(c) {
     finishSong();
   } else if (c.type === "lyricsShift") {
     setSongOffset(songOffset + (+c.delta || 0));
+  } else if (c.type === "lyricsJump") {
+    alignLine(+c.line);
   } else if (c.type === "lyricsAlign") {
     alignFirstLine();
   } else if (c.type === "restart") {
@@ -325,7 +327,11 @@ async function startLyrics(song) {
   $("cLyrics").hidden = false;
   $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
   document.body.classList.add("has-lyrics");
-  if (nowPlaying?.queueId === song.queueId) db.update(`${room}/nowPlaying`, { hasLyrics: true, lyricsOffset: songOffset });
+  if (nowPlaying?.queueId === song.queueId) {
+    db.update(`${room}/nowPlaying`, { hasLyrics: true, lyricsOffset: songOffset });
+    // 把歌詞傳給手機，讓大家點「現在唱到的那一句」來對齊
+    db.set(`${room}/lyrics`, { queueId: song.queueId, lines: lyricLines.map((l, i) => ({ i, text: l.text })).filter((l) => l.text) });
+  }
   lastRender = "";
   tickLyrics();
 }
@@ -340,6 +346,15 @@ function setSongOffset(v) {
   toast(`字幕調整：${songOffset > 0 ? "+" : ""}${songOffset.toFixed(1)} 秒`);
 }
 
+let lastLineSent = null;
+
+// 手機點了某一句：讓那一句「現在」開始（扣掉約 0.3 秒反應時間）
+function alignLine(idx) {
+  const line = lyricLines[idx];
+  if (!line || !player) return;
+  setSongOffset(player.getCurrentTime() - 0.3 - (settings.lyricsDelay || 0) - line.t);
+}
+
 // 「歌手開始唱第一句時按」：把第一句對到現在這個時間點（扣掉約 0.3 秒反應時間）
 function alignFirstLine() {
   const first = lyricLines.find((l) => l.text);
@@ -349,6 +364,8 @@ function alignFirstLine() {
 
 function stopLyrics() {
   lyricToken++;
+  lastLineSent = null;
+  if (roomId) db.remove(`${room}/lyrics`);
   lyricLines = [];
   cancelAnimationFrame(lyricRaf);
   $("lyrics").hidden = true;
@@ -375,6 +392,7 @@ function tickLyrics() {
   const t = player.getCurrentTime() - (settings.lyricsDelay || 0) - songOffset;
   let i = -1;
   for (let k = 0; k < lyricLines.length; k++) { if (lyricLines[k].t <= t) i = k; else break; }
+  if (i !== lastLineSent) { lastLineSent = i; db.update(`${room}/state`, { line: i }); }
   // 第一句還沒開始：先顯示第一、二句（不上色）
   const cur = Math.max(i, 0);
   const curLine = lyricLines[cur];
