@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121711";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612121711";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121711";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121711";
-import { icons } from "./icons.js?v=202612121711";
-import qrcode from "./vendor/qrcode.mjs?v=202612121711";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121730";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121730";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121730";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121730";
+import { icons } from "./icons.js?v=202612121730";
+import qrcode from "./vendor/qrcode.mjs?v=202612121730";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -457,7 +457,28 @@ setInterval(() => {
   $("progressBar").style.width = d ? `${(c / d) * 100}%` : "0";
   if (!seeking) $("seekFill").style.width = d ? `${(c / d) * 100}%` : "0";
   $("cTime").textContent = `${formatDuration(c)} / ${formatDuration(d)}`;
+  detectAd(c);
 }, 250);
+
+// ---------- 廣告偵測 ----------
+// YouTube 不會告訴網頁「現在是廣告」，也不讓網頁按「略過」。
+// 廣告播放時，歌曲本身的時間會停住不動，所以：該在播卻停住超過 1 秒 → 當作廣告，
+// 把字幕、底部模糊和感應層全部收起來，讓 YouTube 自己的「略過」按鈕看得到、點得到。
+let adLastC = -1, adStuckSince = 0;
+function detectAd(c) {
+  const st = player.getPlayerState?.();
+  const shouldRun = !pausedByUser && (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING || st === -1);
+  const now = performance.now();
+  if (!shouldRun || Math.abs(c - adLastC) > 0.05) {
+    adLastC = c; adStuckSince = now;
+    if (document.body.classList.contains("ad")) document.body.classList.remove("ad");
+    return;
+  }
+  if (now - adStuckSince > 1000 && !document.body.classList.contains("ad")) {
+    document.body.classList.add("ad");
+    document.body.classList.remove("show-controls");
+  }
+}
 
 // ---------- 點擊：全螢幕＋允許聲音 ----------
 document.addEventListener("click", () => {
