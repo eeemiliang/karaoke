@@ -76,7 +76,8 @@ body.tv.is-idle {
   position: absolute; left: calc(50% - 780px); bottom: 83px; width: 1560px; display: flex; transition: transform .25s; flex-direction: column; gap: 22px;
   font-size: 80px; font-weight: 900; line-height: 116px; text-shadow: 0 4px 12px #000000e6;
 }
-.lyrics .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 116px; position: relative; }
+.lyrics .line { white-space: nowrap; min-height: 116px; position: relative; display: flex; align-items: center; }
+.lyrics .line.right { justify-content: flex-end; }
 .lyrics .line.right { text-align: right; }
 .lyrics .line.dim { opacity: .85; }
 /* KTV 逐字變色：用兩層文字，上層黃色依進度裁切 */

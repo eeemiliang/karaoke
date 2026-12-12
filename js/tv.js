@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121234";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612121234";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121234";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121234";
-import { icons } from "./icons.js?v=202612121234";
-import qrcode from "./vendor/qrcode.mjs?v=202612121234";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121650";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121650";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121650";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121650";
+import { icons } from "./icons.js?v=202612121650";
+import qrcode from "./vendor/qrcode.mjs?v=202612121650";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -387,6 +387,17 @@ function lineHtml(text, p) {
   return `<span class="txt">${t}<span class="fill" style="--p:${p}%">${t}</span></span>`;
 }
 
+// 歌詞太長（超過 1400px，常見於英文歌）時自動縮小字級，整句塞得下
+const LYRIC_MAX_W = 1400;
+const LYRIC_FONT = 80;
+function fitLine(el) {
+  const txt = el.querySelector(".txt");
+  if (!txt) return;
+  txt.style.fontSize = "";
+  const w = txt.offsetWidth; // 未縮放前的寬度（舞台座標，不受整體縮放影響）
+  if (w > LYRIC_MAX_W) txt.style.fontSize = `${Math.max(36, Math.floor((LYRIC_FONT * LYRIC_MAX_W) / w))}px`;
+}
+
 function tickLyrics() {
   lyricRaf = requestAnimationFrame(tickLyrics);
   if (!player?.getCurrentTime || !lyricLines.length) return;
@@ -413,6 +424,8 @@ function tickLyrics() {
   lastRender = key;
   $("lyricA").innerHTML = a ? lineHtml(a.text, pa) : "";
   $("lyricB").innerHTML = b ? lineHtml(b.text, pb) : "";
+  fitLine($("lyricA"));
+  fitLine($("lyricB"));
   $("lyricA").classList.toggle("dim", top !== cur);
   $("lyricB").classList.toggle("dim", bottom !== cur);
 }
