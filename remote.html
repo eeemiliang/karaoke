@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/common.css?v=202612121204">
-  <link rel="stylesheet" href="css/remote.css?v=202612121204">
+  <link rel="stylesheet" href="css/common.css?v=202612121206">
+  <link rel="stylesheet" href="css/remote.css?v=202612121206">
 </head>
 <body class="remote">
 
@@ -154,6 +154,10 @@
     </div>
     <small class="muted sm" id="versionLabel">選擇版本</small>
     <div id="versions"></div>
+    <div id="lyricPick" hidden>
+      <small class="muted sm">歌詞（確認是不是這首歌）</small>
+      <div class="lyric-cands" id="lyricCands"></div>
+    </div>
     <small class="muted sm">點歌方式</small>
     <button class="btn primary block lg" data-mode="normal">點播</button>
     <div class="row gap10">
@@ -204,6 +208,6 @@
     <button class="btn outline-danger block" id="btnLeave">離開點歌</button>
   </section>
 
-  <script type="module" src="js/remote.js?v=202612121204"></script>
+  <script type="module" src="js/remote.js?v=202612121206"></script>
 </body>
 </html>

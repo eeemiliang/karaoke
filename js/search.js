@@ -1,6 +1,6 @@
 // 搜尋：LRCLIB（歌詞庫）＋ YouTube Data API
-import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121204";
-import { isKaraokeVideo } from "./queue.js?v=202612121204";
+import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612121206";
+import { isKaraokeVideo } from "./queue.js?v=202612121206";
 
 const LRCLIB = "https://lrclib.net/api";
 
@@ -9,7 +9,7 @@ let converterPromise = null;
 export async function toTraditional(text) {
   if (!text) return text;
   try {
-    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121204").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612121206").then((m) => m.Converter({ from: "cn", to: "tw" }));
     return (await converterPromise)(text);
   } catch (e) {
     console.warn("簡轉繁失敗", e);
@@ -45,7 +45,7 @@ export async function searchSongs(q) {
 let simplifiedPromise = null;
 async function simplifiedConverter() {
   try {
-    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612121204").then((m) => m.Converter({ from: "tw", to: "cn" }));
+    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612121206").then((m) => m.Converter({ from: "tw", to: "cn" }));
     return await simplifiedPromise;
   } catch { return (x) => x; }
 }
@@ -73,10 +73,11 @@ export async function fetchLyrics({ lrclibId, title, artist, duration }, videoDu
     if (title && (!chosen || (target && Math.abs((chosen.duration || 0) - target) > 4))) {
       const conv = await converterPromiseOrLoad();
       const toS = await simplifiedConverter();
-      const key = norm(conv(title));
+      const key = norm(conv(cjkOnly(title)));
+      const ct = cjkOnly(title), ca = cjkOnly(artist || "");
       const queries = [...new Set([
-        `${title} ${artist || ""}`.trim(), title,
-        `${toS(title)} ${toS(artist || "")}`.trim(), toS(title),
+        `${title} ${artist || ""}`.trim(), title, `${ct} ${ca}`.trim(), ct,
+        `${toS(ct)} ${toS(ca)}`.trim(), toS(ct),
       ])];
       for (const q of queries) {
         const r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(q)}`);
@@ -97,6 +98,44 @@ export async function fetchLyrics({ lrclibId, title, artist, duration }, videoDu
     console.warn("歌詞讀取失敗", e);
   }
   return null;
+}
+
+// 去掉英文，只留中文部分：「別戀 Detached」→「別戀」、「派偉俊 Patrick Brasca」→「派偉俊」
+export function cjkOnly(s = "") {
+  if (!/[\u3400-\u9fff]/.test(s)) return s.trim();
+  return s.replace(/[A-Za-z][A-Za-z0-9'’.&\-]*/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// 找出可能的歌詞版本（YouTube 直接搜尋時讓使用者確認用），只回傳有同步歌詞的
+export async function findLyricsCandidates({ title, artist }, videoDuration = 0) {
+  const conv = await converterPromiseOrLoad();
+  const toS = await simplifiedConverter();
+  const t = title || "", a = artist || "";
+  const ct = cjkOnly(t), ca = cjkOnly(a);
+  const queries = [...new Set([`${t} ${a}`, `${ct} ${ca}`, ct, `${toS(ct)} ${toS(ca)}`, toS(ct)].map((q) => q.trim()).filter(Boolean))];
+  const keys = [norm(conv(t)), norm(conv(ct))].filter(Boolean);
+  const artistKey = norm(conv(ca || a));
+  const seen = new Map();
+  for (const q of queries) {
+    try {
+      const r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(q)}`);
+      if (!r.ok) continue;
+      for (const x of await r.json()) {
+        if (!x.syncedLyrics || seen.has(x.id)) continue;
+        const n = norm(conv(x.trackName || ""));
+        const titleOk = keys.some((k) => n && (n.includes(k) || k.includes(n)));
+        if (!titleOk) continue;
+        const artistOk = artistKey && norm(conv(x.artistName || "")).includes(artistKey.slice(0, 2));
+        const dd = videoDuration && x.duration ? Math.abs(x.duration - videoDuration) : 99;
+        seen.set(x.id, {
+          lrclibId: x.id, title: conv(x.trackName), artist: conv(x.artistName || ""), duration: x.duration || 0,
+          score: (artistOk ? 0 : 100) + Math.min(dd, 60),
+        });
+      }
+    } catch { /* 換下一個關鍵字 */ }
+    if ([...seen.values()].some((c) => c.score < 5)) break; // 已找到歌手對、長度也對的版本
+  }
+  return [...seen.values()].sort((x, y) => x.score - y.score).slice(0, 5);
 }
 
 // 解析 LRC → [{ t: 秒, text }]

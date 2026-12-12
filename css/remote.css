@@ -215,4 +215,12 @@ h2 { font-size: 22px; }
 .lyric-list button.done { opacity: .55; }
 
 .tab-queue { display: flex; flex-direction: column; gap: 18px; }
+.lyric-cands { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.lyric-cands button {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  background: var(--bg-base); border: 1.5px solid var(--border-subtle);
+}
+.lyric-cands button.on { border: 2px solid var(--brand); background: #3d8bff14; }
+.lyric-cands .q-text b { font-size: 15px; }
+.lyric-cands button.on .radio { background: var(--brand); border-color: var(--brand); }
 body.remote .demo-banner { bottom: auto; top: 4px; font-size: 11px; padding: 3px 10px; }

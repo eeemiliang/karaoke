@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121204";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121204";
-import { searchSongs, searchYouTube, findVersions, findOriginal } from "./search.js?v=202612121204";
-import { icons } from "./icons.js?v=202612121204";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121206";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121206";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612121206";
+import { icons } from "./icons.js?v=202612121206";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -481,11 +481,14 @@ async function openVersionSheet(song, preset) {
   $("sheetTitle").textContent = song.title;
   $("sheetSub").textContent = [song.artist, formatDuration(song.duration)].filter(Boolean).join(" · ");
   openSheet("vSheet");
+  $("lyricPick").hidden = true;
+  lyricChoice = null;
   if (preset) {
     versions = preset;
     chosen = preset.karaoke ? "karaoke" : "original";
     $("versionLabel").textContent = "影片";
     renderVersions();
+    pickLyrics(song, (preset.karaoke || preset.original)?.duration || 0);
     return;
   }
   $("versionLabel").textContent = "選擇版本";
@@ -520,6 +523,34 @@ function verHtml(kind, v) {
     <span class="v-note yellow">會在電視上疊加同步歌詞</span></span>
     <span class="radio">${on ? icons.check : ""}</span></button>`;
 }
+
+// YouTube 直接搜尋：用歌名＋歌手去歌詞庫找，讓點歌的人確認是不是這首
+let lyricCands = [];
+let lyricChoice = null; // null＝不用字幕，否則是候選的 index
+async function pickLyrics(song, videoDuration) {
+  $("lyricPick").hidden = false;
+  $("lyricCands").innerHTML = `<div class="empty" style="padding:12px 0">正在找歌詞…</div>`;
+  lyricCands = [];
+  try { lyricCands = await findLyricsCandidates(song, videoDuration); } catch { /* 找不到就算了 */ }
+  if (sheetSong !== song) return;
+  lyricChoice = lyricCands.length ? 0 : null;
+  renderLyricCands();
+}
+function renderLyricCands() {
+  const items = lyricCands.map((c, i) => `<button class="${lyricChoice === i ? "on" : ""}" data-i="${i}">
+      <span class="q-text"><b>${escapeHtml(c.title)}</b><small>${escapeHtml(c.artist)} · ${formatDuration(c.duration)}</small></span>
+      <span class="radio">${lyricChoice === i ? icons.check : ""}</span></button>`);
+  items.push(`<button class="${lyricChoice === null ? "on" : ""}" data-i="none">
+      <span class="q-text"><b>${lyricCands.length ? "都不是，不要字幕" : "歌詞庫找不到這首，不會有字幕"}</b></span>
+      <span class="radio">${lyricChoice === null ? icons.check : ""}</span></button>`);
+  $("lyricCands").innerHTML = items.join("");
+}
+$("lyricCands").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-i]");
+  if (!b) return;
+  lyricChoice = b.dataset.i === "none" ? null : +b.dataset.i;
+  renderLyricCands();
+});
 
 function renderVersions() {
   const box = $("versions");
@@ -563,10 +594,7 @@ $("vSheet").addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     await db.set(`${room}/queue/${id}`, {
-      title: sheetSong.title || v.videoTitle,
-      artist: sheetSong.artist || "",
-      duration: sheetSong.duration || 0,
-      lrclibId: sheetSong.lrclibId || null,
+      ...songFields(v),
       videoId: v.videoId,
       videoTitle: v.videoTitle,
       videoDuration: v.duration || 0,
@@ -587,6 +615,21 @@ $("vSheet").addEventListener("click", async (e) => {
     b.disabled = false;
   }
 });
+
+// 點歌要存的歌名／歌手／歌詞：直接搜尋時用確認過的歌詞版本
+function songFields(v) {
+  if (versions.direct) {
+    const c = lyricChoice === null ? null : lyricCands[lyricChoice];
+    return {
+      title: c?.title || sheetSong.title || v.videoTitle,
+      artist: c?.artist || sheetSong.artist || "",
+      duration: c?.duration || 0,
+      lrclibId: c?.lrclibId || null,
+      noLyrics: !c,
+    };
+  }
+  return { title: sheetSong.title || v.videoTitle, artist: sheetSong.artist || "", duration: sheetSong.duration || 0, lrclibId: sheetSong.lrclibId || null };
+}
 
 // ---------- 底部面板 ----------
 function openSheet(id) {
