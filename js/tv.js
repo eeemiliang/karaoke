@@ -1,8 +1,8 @@
 // 電視／播放頁
 import { initDb, isDemo, randomId } from "./db.js";
 import { ROOM_TTL_HOURS } from "./config.js";
-import { sortQueue, escapeHtml, avatarHtml } from "./queue.js";
-import { fetchLyrics, parseLrc } from "./search.js";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js";
 import { icons } from "./icons.js";
 import qrcode from "./vendor/qrcode.mjs";
 
@@ -10,9 +10,13 @@ const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
 
 // ---------- 畫面縮放 ----------
+// 以 1920×1080 為基準等比縮放；螢幕比例不同時，畫布會延伸到整個螢幕（元素貼齊四邊）
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  document.documentElement.style.setProperty("--scale", s);
+  const st = document.documentElement.style;
+  st.setProperty("--scale", s);
+  st.setProperty("--stage-w", `${innerWidth / s}px`);
+  st.setProperty("--stage-h", `${innerHeight / s}px`);
 }
 addEventListener("resize", fit);
 fit();
@@ -164,6 +168,8 @@ function onNowPlaying(v) {
   renderRequester();
   if (!v) {
     if (player) player.stopVideo?.();
+    document.body.classList.remove("show-controls", "paused");
+    $("clickToStart").hidden = true;
     maybeAdvance();
     return;
   }
@@ -215,21 +221,32 @@ async function startSong(song) {
   pausedByUser = false;
   setPaused(false);
   await loadYouTube();
+  // 還沒點過畫面時，瀏覽器只允許「靜音」自動播放：先靜音播放，提示點一下開聲音
+  if (!activated) {
+    player.mute();
+    showClickPrompt("點一下畫面開啟聲音");
+  } else {
+    player.unMute();
+  }
   player.loadVideoById(song.videoId);
   if (!song.isKaraoke) startLyrics(song);
-  // 瀏覽器擋自動播放時，提示點一下
   clearTimeout(startCheck);
   startCheck = setTimeout(() => {
     const st = player.getPlayerState?.();
-    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && !pausedByUser) $("clickToStart").hidden = false;
-  }, 2500);
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && !pausedByUser) showClickPrompt("點一下畫面開始播放");
+  }, 3000);
+}
+
+function showClickPrompt(text) {
+  $("ctsTitle").textContent = text;
+  $("clickToStart").hidden = false;
 }
 
 function onPlayerState(e) {
   if (e.data === YT.PlayerState.ENDED) {
     finishSong(nowPlaying?.queueId);
   } else if (e.data === YT.PlayerState.PLAYING) {
-    $("clickToStart").hidden = true;
+    if (activated) $("clickToStart").hidden = true;
     setPaused(false);
   } else if (e.data === YT.PlayerState.PAUSED) {
     setPaused(true);
@@ -238,6 +255,9 @@ function onPlayerState(e) {
 
 function setPaused(p) {
   $("pausedBadge").hidden = !p;
+  $("cPlay").innerHTML = p ? icons.play : icons.pause;
+  document.body.classList.toggle("paused", p);
+  if (p) showControls();
   if (roomId) db.update(`${room}/state`, { paused: p });
 }
 
@@ -274,13 +294,15 @@ let lyricToken = 0;
 
 async function startLyrics(song) {
   const token = ++lyricToken;
-  const lrc = await fetchLyrics(song);
+  const lrc = await toTraditional(await fetchLyrics(song));
   if (token !== lyricToken) return;
   lyricLines = parseLrc(lrc);
   if (!lyricLines.length) return;
   lyricsOn = lyricsEnabled;
   $("lyrics").hidden = !lyricsOn;
   $("playing").classList.toggle("with-lyrics", lyricsOn);
+  $("cLyrics").hidden = false;
+  $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
   lastRender = "";
   tickLyrics();
 }
@@ -292,6 +314,7 @@ function stopLyrics() {
   $("lyrics").hidden = true;
   $("playing").classList.remove("with-lyrics");
   $("lyricA").innerHTML = $("lyricB").innerHTML = "";
+  $("cLyrics").hidden = true;
 }
 
 let lyricsEnabled = true;
@@ -340,42 +363,109 @@ setInterval(() => {
   const d = player.getDuration();
   const c = player.getCurrentTime();
   $("progressBar").style.width = d ? `${(c / d) * 100}%` : "0";
-}, 500);
+  if (!seeking) $("seekFill").style.width = d ? `${(c / d) * 100}%` : "0";
+  $("cTime").textContent = `${formatDuration(c)} / ${formatDuration(d)}`;
+}, 250);
 
 // ---------- 點擊：全螢幕＋允許聲音 ----------
-document.addEventListener("click", async () => {
+document.addEventListener("click", () => {
   if (!activated) {
     activated = true;
     $("activateHint").hidden = true;
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    enterFullscreen();
     loadYouTube();
   }
-  if (!$("clickToStart").hidden && player) {
+  if (!$("clickToStart").hidden) {
     $("clickToStart").hidden = true;
-    player.playVideo();
+    if (player) { player.unMute(); player.playVideo(); }
   }
 });
 
-// 鍵盤：空白鍵 暫停／播放、N 切歌、R 重唱、L 字幕開關、F 全螢幕
+function enterFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else enterFullscreen();
+}
+function renderFullBtn() {
+  $("cFull").innerHTML = document.fullscreenElement ? icons.minimize : icons.maximize;
+}
+document.addEventListener("fullscreenchange", renderFullBtn);
+renderFullBtn();
+
+// ---------- 螢幕上的控制列 ----------
+function cmd(type) { onControl({ id: Math.random(), type }); }
+$("cPlay").innerHTML = icons.pause;
+$("cPlay").addEventListener("click", () => cmd("toggle"));
+$("cRestart").addEventListener("click", () => cmd("restart"));
+$("cSkip").addEventListener("click", () => cmd("skip"));
+$("cFull").addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
+$("cLyrics").addEventListener("click", () => toggleLyrics());
+
+let controlsTimer;
+function showControls() {
+  if (!nowPlaying) return;
+  document.body.classList.add("show-controls");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(() => {
+    if (document.body.classList.contains("paused") || seeking) return;
+    document.body.classList.remove("show-controls");
+  }, 3000);
+}
+
+let seeking = false;
+function seekFromEvent(e) {
+  const r = $("seek").getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const d = player?.getDuration?.() || 0;
+  $("seekFill").style.width = `${f * 100}%`;
+  return f * d;
+}
+$("seek").addEventListener("pointerdown", (e) => {
+  if (!player) return;
+  seeking = true;
+  $("seek").setPointerCapture(e.pointerId);
+  seekFromEvent(e);
+});
+$("seek").addEventListener("pointermove", (e) => { if (seeking) seekFromEvent(e); });
+$("seek").addEventListener("pointerup", (e) => {
+  if (!seeking) return;
+  seeking = false;
+  player.seekTo(seekFromEvent(e), true);
+  lastRender = "";
+  showControls();
+});
+
+// 鍵盤：空白鍵 暫停／播放、N 切歌、R 重唱、L 字幕開關、F 全螢幕、←/→ 倒退／快轉 5 秒
 document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
-  if (k === "f") document.documentElement.requestFullscreen?.().catch(() => {});
+  if (k === "f") toggleFullscreen();
   if (!nowPlaying || !player) return;
-  if (k === " ") { e.preventDefault(); onControl({ id: Math.random(), type: "toggle" }); }
-  if (k === "n") onControl({ id: Math.random(), type: "skip" });
-  if (k === "r") onControl({ id: Math.random(), type: "restart" });
-  if (k === "l" && lyricLines.length) {
-    lyricsEnabled = !lyricsEnabled;
-    lyricsOn = lyricsEnabled;
-    $("lyrics").hidden = !lyricsOn;
-    $("playing").classList.toggle("with-lyrics", lyricsOn);
-    toast(lyricsOn ? "字幕：開" : "字幕：關");
+  if (k === " ") { e.preventDefault(); cmd("toggle"); }
+  if (k === "n") cmd("skip");
+  if (k === "r") cmd("restart");
+  if (k === "l") toggleLyrics();
+  if (k === "arrowleft" || k === "arrowright") {
+    player.seekTo(Math.max(0, player.getCurrentTime() + (k === "arrowleft" ? -5 : 5)), true);
+    lastRender = "";
+    showControls();
   }
 });
+
+function toggleLyrics() {
+  if (!lyricLines.length) return;
+  lyricsEnabled = !lyricsEnabled;
+  lyricsOn = lyricsEnabled;
+  $("lyrics").hidden = !lyricsOn;
+  $("playing").classList.toggle("with-lyrics", lyricsOn);
+  $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
+}
 
 // 滑鼠不動 3 秒就隱藏游標
 let cursorTimer;
 document.addEventListener("mousemove", () => {
+  showControls();
   document.body.classList.remove("hide-cursor");
   clearTimeout(cursorTimer);
   cursorTimer = setTimeout(() => document.body.classList.add("hide-cursor"), 3000);

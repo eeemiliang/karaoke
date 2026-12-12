@@ -53,6 +53,19 @@
         <p class="line right" id="lyricB"></p>
       </div>
       <div class="progress"><div class="bar" id="progressBar"></div></div>
+      <!-- 滑鼠移動時出現的控制列 -->
+      <div class="tv-controls" id="tvControls">
+        <div class="seek" id="seek"><div class="seek-fill" id="seekFill"><span class="knob"></span></div></div>
+        <div class="ctl-row">
+          <button id="cPlay" title="暫停／播放（空白鍵）"></button>
+          <button id="cRestart" title="重唱（R）" data-icon="restart"></button>
+          <button id="cSkip" title="切歌（N）" data-icon="skip"></button>
+          <span class="time" id="cTime">0:00 / 0:00</span>
+          <span class="grow"></span>
+          <button id="cLyrics" class="text-btn" title="字幕開關（L）" hidden>字幕：開</button>
+          <button id="cFull" title="全螢幕（F）"></button>
+        </div>
+      </div>
       <div class="paused-badge" id="pausedBadge" hidden>暫停中</div>
     </section>
 
@@ -60,8 +73,8 @@
     <div id="clickToStart" hidden>
       <div class="cts-box">
         <span class="cts-icon" data-icon="playCircle"></span>
-        <p>點一下畫面開始播放</p>
-        <small>瀏覽器規定：要先點一下才能播放聲音</small>
+        <p id="ctsTitle">點一下畫面開始播放</p>
+        <small>瀏覽器規定：要先點一下才能播放聲音（設定方法見 SETUP.md，設好以後就不用點）</small>
       </div>
     </div>
   </div>

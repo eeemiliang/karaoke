@@ -4,6 +4,19 @@ import { isKaraokeVideo } from "./queue.js";
 
 const LRCLIB = "https://lrclib.net/api";
 
+// 簡體轉繁體（台灣用字）。字典檔約 1MB，第一次用到才下載。
+let converterPromise = null;
+export async function toTraditional(text) {
+  if (!text) return text;
+  try {
+    converterPromise ||= import("./vendor/opencc/cn2t.js").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    return (await converterPromise)(text);
+  } catch (e) {
+    console.warn("簡轉繁失敗", e);
+    return text;
+  }
+}
+
 // ---------- LRCLIB ----------
 export async function searchSongs(q) {
   const res = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(q)}`);
@@ -16,14 +29,20 @@ export async function searchSongs(q) {
     const prev = seen.get(key);
     if (!prev || (!prev.syncedLyrics && s.syncedLyrics)) seen.set(key, s);
   }
+  const conv = await converterPromiseOrLoad();
   return [...seen.values()].slice(0, 30).map((s) => ({
     lrclibId: s.id,
-    title: s.trackName,
-    artist: s.artistName,
-    album: s.albumName || "",
+    title: conv(s.trackName || ""),
+    artist: conv(s.artistName || ""),
+    album: conv(s.albumName || ""),
     duration: s.duration || 0,
     hasSynced: !!s.syncedLyrics,
   }));
+}
+
+async function converterPromiseOrLoad() {
+  await toTraditional("載");
+  try { return await converterPromise; } catch { return (x) => x; }
 }
 
 // 取得同步歌詞（LRC 格式文字）

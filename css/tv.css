@@ -6,7 +6,7 @@ body.tv.hide-cursor { cursor: none; }
 #playerWrap iframe, #player { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
 
 #stage {
-  position: fixed; left: 50%; top: 50%; width: 1920px; height: 1080px;
+  position: fixed; left: 50%; top: 50%; width: var(--stage-w, 1920px); height: var(--stage-h, 1080px);
   transform-origin: center center; transform: translate(-50%, -50%) scale(var(--scale, 1));
   pointer-events: none;
 }
@@ -18,7 +18,7 @@ body.tv.is-idle {
     radial-gradient(ellipse 1067px 450px at 0% 62.5%, rgba(61, 139, 255, .28), rgba(61, 139, 255, 0)),
     var(--bg-base);
 }
-.idle-title { position: absolute; left: 160px; top: 250px; display: flex; flex-direction: column; gap: 28px; }
+.idle-title { position: absolute; left: 160px; top: calc(50% - 290px); display: flex; flex-direction: column; gap: 28px; }
 .brand-row { display: flex; align-items: center; gap: 20px; }
 .brand-icon { width: 72px; height: 72px; color: var(--brand); }
 .brand-icon .icon { width: 72px; height: 72px; }
@@ -34,7 +34,7 @@ body.tv.is-idle {
   display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
 }
 .qr-card {
-  position: absolute; left: 1260px; top: 248px; padding: 40px; border-radius: 36px;
+  position: absolute; right: 156px; top: calc(50% - 292px); padding: 40px; border-radius: 36px;
   background: var(--bg-card); border: 2px solid var(--brand); box-shadow: 0 0 80px #3d8bff59;
   display: flex; flex-direction: column; align-items: center; gap: 24px;
 }
@@ -42,16 +42,16 @@ body.tv.is-idle {
 .qr-card p { font-size: 36px; font-weight: 700; }
 .qr { background: #fff; border-radius: 16px; overflow: hidden; }
 .qr svg { width: 100%; height: 100%; display: block; }
-.footnote { position: absolute; left: 160px; top: 960px; font-size: 24px; color: var(--text-secondary); }
+.footnote { position: absolute; left: 160px; bottom: 91px; font-size: 24px; color: var(--text-secondary); }
 .hint {
-  position: absolute; right: 156px; top: 960px; font-size: 24px; color: var(--highlight);
+  position: absolute; right: 156px; bottom: 91px; font-size: 24px; color: var(--highlight);
   animation: pulse 2s ease-in-out infinite;
 }
 @keyframes pulse { 50% { opacity: .45; } }
 
 /* ---------- TV-2 播放中 ---------- */
 .bottom-fade {
-  position: absolute; left: 0; top: 660px; width: 1920px; height: 420px;
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 420px;
   background: linear-gradient(to bottom, #0000, #000000d9);
   opacity: 0; transition: opacity .4s;
 }
@@ -63,14 +63,14 @@ body.tv.is-idle {
 .requester .name { font-size: 32px; font-weight: 700; }
 .requester .sub { font-size: 22px; font-weight: 500; color: var(--text-secondary); margin-left: 8px; }
 .mini-qr {
-  position: absolute; left: 1698px; top: 56px; padding: 14px; border-radius: 20px; background: #0b1020b8;
+  position: absolute; right: 64px; top: 56px; padding: 14px; border-radius: 20px; background: #0b1020b8;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .mini-qr .qr { width: 130px; height: 130px; border-radius: 8px; }
 .mini-qr p { font-size: 20px; font-weight: 500; }
 
 .lyrics {
-  position: absolute; left: 180px; top: 743px; width: 1560px; display: flex; flex-direction: column; gap: 22px;
+  position: absolute; left: calc(50% - 780px); bottom: 83px; width: 1560px; display: flex; transition: transform .25s; flex-direction: column; gap: 22px;
   font-size: 80px; font-weight: 900; line-height: 116px; text-shadow: 0 4px 12px #000000e6;
 }
 .lyrics .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 116px; position: relative; }
@@ -84,11 +84,11 @@ body.tv.is-idle {
 .lyrics .line.right .fill { text-align: right; }
 .lyrics .line .txt { display: inline-block; position: relative; }
 
-.progress { position: absolute; left: 0; top: 1074px; width: 1920px; height: 6px; background: #ffffff26; }
+.progress { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: #ffffff26; transition: opacity .25s; }
 .progress .bar { height: 100%; width: 0; background: var(--brand); }
 
 .paused-badge {
-  position: absolute; left: 50%; top: 480px; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 44%; transform: translateX(-50%);
   background: #0b1020cc; border: 2px solid var(--border-subtle); border-radius: 24px;
   padding: 20px 48px; font-size: 48px; font-weight: 700;
 }
@@ -108,3 +108,34 @@ body.tv.is-idle {
 
 body.tv .toast { font-size: calc(28px * var(--scale, 1)); padding: 14px 28px; }
 body.tv .demo-banner { font-size: 16px; }
+
+/* 控制列（滑鼠移動時出現） */
+.tv-controls {
+  position: absolute; left: 0; bottom: 0; width: 100%; padding: 60px 64px 28px;
+  background: linear-gradient(to bottom, #0000, #000000cc);
+  opacity: 0; transform: translateY(20px); transition: opacity .25s, transform .25s; pointer-events: none;
+}
+body.show-controls .tv-controls { opacity: 1; transform: none; pointer-events: auto; }
+body.show-controls .progress { opacity: 0; }
+body.show-controls .lyrics { transform: translateY(-110px); }
+.seek { height: 28px; display: flex; align-items: center; cursor: pointer; }
+.seek::before { content: ""; position: absolute; left: 64px; right: 64px; height: 8px; border-radius: 4px; background: #ffffff33; }
+.seek { position: relative; }
+.seek-fill { position: relative; height: 8px; border-radius: 4px; background: var(--brand); width: 0; }
+.seek-fill .knob {
+  position: absolute; right: -12px; top: -8px; width: 24px; height: 24px; border-radius: 12px; background: #fff;
+  box-shadow: 0 2px 8px #0008;
+}
+.seek::before { left: 0; right: 0; }
+.ctl-row { display: flex; align-items: center; gap: 20px; margin-top: 14px; }
+.ctl-row button {
+  width: 72px; height: 72px; border-radius: 36px; background: #ffffff1f; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+}
+.ctl-row button:hover { background: #ffffff38; }
+.ctl-row button .icon { width: 34px; height: 34px; }
+.ctl-row #cPlay { background: var(--brand); }
+.ctl-row .text-btn { width: auto; padding: 0 28px; font-size: 26px; font-weight: 700; }
+.ctl-row .time { font-size: 28px; font-weight: 500; color: var(--text-secondary); margin-left: 8px; font-variant-numeric: tabular-nums; }
+.ctl-row .grow { flex: 1; }
+#clickToStart { pointer-events: auto; cursor: pointer; }
