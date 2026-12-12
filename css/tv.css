@@ -159,3 +159,11 @@ body.has-lyrics .lyric-tools { display: flex; }
   box-shadow: 0 0 18px #ffd16699, 0 2px 8px #000c;
 }
 .requester .avatar { font-size: 26px !important; }
+
+/* 廣告播放中：收起所有蓋在影片上的東西，讓 YouTube 的「略過」看得到、點得到 */
+body.ad #mouseCatch, body.ad .bottom-fade, body.ad .lyrics, body.ad .progress, body.ad .tv-controls { display: none; }
+body.ad .ad-note { display: block; }
+.ad-note {
+  display: none; position: absolute; left: 50%; top: 140px; transform: translateX(-50%); white-space: nowrap; padding: 12px 24px; border-radius: 16px;
+  background: #000000b3; font-size: 26px; color: var(--text-secondary);
+}
