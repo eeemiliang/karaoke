@@ -249,7 +249,7 @@ function enterHome() {
   });
   db.on(`${room}/meta`, (m) => { if (!m || m.expiresAt < db.now()) show("vInvalid"); });
   db.on(`${room}/queue`, (v) => { queue = sortQueue(v); renderQueue(); });
-  db.on(`${room}/nowPlaying`, (v) => { nowPlaying = v; renderQueue(); });
+  db.on(`${room}/nowPlaying`, (v) => { nowPlaying = v; renderQueue(); renderSync(); });
   db.on(`${room}/state`, (s) => renderToggle(!!s?.paused));
   db.on(`${room}/tv`, (t) => { $("tvOffline").hidden = !t || t.online !== false; });
   db.on(`${room}/settings`, (s) => renderDelay(s?.lyricsDelay || 0));
@@ -316,6 +316,22 @@ function sendControl(type) {
   if (navigator.vibrate) navigator.vibrate(15);
 }
 $("btnToggle").addEventListener("click", () => sendControl("toggle"));
+
+// 字幕對不上時的微調（只在「原唱 MV＋歌詞」的歌出現）
+function renderSync() {
+  const show = !!(nowPlaying && !nowPlaying.isKaraoke && nowPlaying.hasLyrics);
+  $("syncCard").hidden = !show;
+  if (!show) return;
+  const o = nowPlaying.lyricsOffset || 0;
+  $("syncVal").textContent = o ? `目前調整 ${o > 0 ? "+" : ""}${o.toFixed(1)} 秒（會記住，下次同一首自動套用）` : "還沒調整";
+}
+$("btnAlign").addEventListener("click", () => sendControl("lyricsAlign"));
+for (const b of document.querySelectorAll("[data-shift]")) {
+  b.addEventListener("click", () => {
+    if (!nowPlaying) return;
+    db.set(`${room}/control`, { type: "lyricsShift", delta: +b.dataset.shift, id: randomId(8), by: memberId, at: db.now() });
+  });
+}
 $("btnSkip").addEventListener("click", () => sendControl("skip"));
 $("btnRestart").addEventListener("click", () => sendControl("restart"));
 $("btnSearch").addEventListener("click", () => { go("vSearch"); setTimeout(() => $("searchInput").focus(), 50); });
@@ -498,6 +514,7 @@ $("vSheet").addEventListener("click", async (e) => {
       lrclibId: sheetSong.lrclibId || null,
       videoId: v.videoId,
       videoTitle: v.videoTitle,
+      videoDuration: v.duration || 0,
       channel: v.channel,
       isKaraoke: chosen === "karaoke",
       requester: memberId,

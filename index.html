@@ -49,6 +49,7 @@
         <p>掃碼點歌</p>
       </div>
       <div class="lyrics" id="lyrics" hidden>
+        <div class="countdown" id="countdown"></div>
         <p class="line" id="lyricA"></p>
         <p class="line right" id="lyricB"></p>
       </div>
@@ -62,6 +63,11 @@
           <button id="cSkip" title="切歌（N）" data-icon="skip"></button>
           <span class="time" id="cTime">0:00 / 0:00</span>
           <span class="grow"></span>
+          <span class="lyric-tools">
+            <button id="cAlign" class="text-btn" title="歌手唱第一句時按（A）">第一句對齊</button>
+            <button id="cEarly" class="text-btn" title="字幕比歌聲快：往後 0.5 秒（]）">字幕太快</button>
+            <button id="cLate" class="text-btn" title="字幕比歌聲慢：往前 0.5 秒（[）">字幕太慢</button>
+          </span>
           <button id="cLyrics" class="text-btn" title="字幕開關（L）" hidden>字幕：開</button>
           <button id="cFull" title="全螢幕（F）"></button>
         </div>

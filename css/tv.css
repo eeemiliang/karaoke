@@ -139,3 +139,11 @@ body.show-controls .lyrics { transform: translateY(-110px); }
 .ctl-row .time { font-size: 28px; font-weight: 500; color: var(--text-secondary); margin-left: 8px; font-variant-numeric: tabular-nums; }
 .ctl-row .grow { flex: 1; }
 #clickToStart { pointer-events: auto; cursor: pointer; }
+.lyric-tools { display: none; gap: 12px; }
+body.has-lyrics .lyric-tools { display: flex; }
+/* 開唱前倒數（4 個點，一拍消失一個） */
+.lyrics .countdown { position: absolute; left: 0; top: -64px; display: flex; gap: 22px; height: 40px; align-items: center; }
+.lyrics .countdown i {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--highlight);
+  box-shadow: 0 0 18px #ffd16699, 0 2px 8px #000c;
+}

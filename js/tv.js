@@ -270,8 +270,8 @@ function onPlayerError(e) {
 
 // ---------- 遙控指令 ----------
 function onControl(c) {
+  if (lastControlId === null) { lastControlId = c?.id || "none"; return; } // 開頁前的舊指令不執行
   if (!c) return;
-  if (lastControlId === null) { lastControlId = c.id; return; } // 開頁前的舊指令不執行
   if (c.id === lastControlId) return;
   lastControlId = c.id;
   if (!nowPlaying || !player) return;
@@ -281,6 +281,10 @@ function onControl(c) {
     else { pausedByUser = false; player.playVideo(); }
   } else if (c.type === "skip") {
     finishSong();
+  } else if (c.type === "lyricsShift") {
+    setSongOffset(songOffset + (+c.delta || 0));
+  } else if (c.type === "lyricsAlign") {
+    alignFirstLine();
   } else if (c.type === "restart") {
     player.seekTo(0, true);
     player.playVideo();
@@ -292,19 +296,51 @@ let lyricLines = [];
 let lyricRaf = 0;
 let lyricToken = 0;
 
+let songOffset = 0; // 這首歌的字幕微調（秒，正數＝字幕往後）
+
 async function startLyrics(song) {
   const token = ++lyricToken;
-  const lrc = await toTraditional(await fetchLyrics(song));
+  songOffset = song.lyricsOffset ?? 0;
+  // 影片長度：點歌時有存就用，沒有就等播放器讀到
+  let vd = song.videoDuration || 0;
+  for (let i = 0; !vd && i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    vd = player?.getDuration?.() || 0;
+  }
+  const [res, saved] = await Promise.all([
+    fetchLyrics(song, vd),
+    db.get(`ytcache/sync_${song.videoId}`).catch(() => null),
+  ]);
   if (token !== lyricToken) return;
-  lyricLines = parseLrc(lrc);
-  if (!lyricLines.length) return;
+  if (song.lyricsOffset == null && saved && typeof saved.offset === "number") songOffset = saved.offset;
+  lyricLines = parseLrc(await toTraditional(res?.lrc));
+  if (token !== lyricToken || !lyricLines.length) return;
   lyricsOn = lyricsEnabled;
   $("lyrics").hidden = !lyricsOn;
   $("playing").classList.toggle("with-lyrics", lyricsOn);
   $("cLyrics").hidden = false;
   $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
+  document.body.classList.add("has-lyrics");
+  if (nowPlaying?.queueId === song.queueId) db.update(`${room}/nowPlaying`, { hasLyrics: true, lyricsOffset: songOffset });
   lastRender = "";
   tickLyrics();
+}
+
+// 調整這首歌的字幕時間，並記住（下次點同一部影片會自動套用）
+function setSongOffset(v) {
+  if (!nowPlaying) return;
+  songOffset = Math.round(Math.max(-60, Math.min(60, v)) * 10) / 10;
+  lastRender = "";
+  db.update(`${room}/nowPlaying`, { lyricsOffset: songOffset });
+  db.set(`ytcache/sync_${nowPlaying.videoId}`, { exp: Date.now() + 3650 * 864e5, offset: songOffset }).catch(() => {});
+  toast(`字幕調整：${songOffset > 0 ? "+" : ""}${songOffset.toFixed(1)} 秒`);
+}
+
+// 「歌手開始唱第一句時按」：把第一句對到現在這個時間點（扣掉約 0.3 秒反應時間）
+function alignFirstLine() {
+  const first = lyricLines.find((l) => l.text);
+  if (!first || !player) return;
+  setSongOffset(player.getCurrentTime() - 0.3 - (settings.lyricsDelay || 0) - first.t);
 }
 
 function stopLyrics() {
@@ -314,7 +350,10 @@ function stopLyrics() {
   $("lyrics").hidden = true;
   $("playing").classList.remove("with-lyrics");
   $("lyricA").innerHTML = $("lyricB").innerHTML = "";
+  $("countdown").innerHTML = "";
+  lastDots = -1;
   $("cLyrics").hidden = true;
+  document.body.classList.remove("has-lyrics");
 }
 
 let lyricsEnabled = true;
@@ -329,7 +368,7 @@ function lineHtml(text, p) {
 function tickLyrics() {
   lyricRaf = requestAnimationFrame(tickLyrics);
   if (!player?.getCurrentTime || !lyricLines.length) return;
-  const t = player.getCurrentTime() - (settings.lyricsDelay || 0);
+  const t = player.getCurrentTime() - (settings.lyricsDelay || 0) - songOffset;
   let i = -1;
   for (let k = 0; k < lyricLines.length; k++) { if (lyricLines[k].t <= t) i = k; else break; }
   // 第一句還沒開始：先顯示第一、二句（不上色）
@@ -342,6 +381,7 @@ function tickLyrics() {
     const dur = Math.min(end - curLine.t, Math.max(2, curLine.text.length * 0.45)); // 長間奏不要拖太慢
     p = Math.min(100, ((t - curLine.t) / dur) * 100);
   }
+  renderCountdown(t, i);
   const top = cur % 2 === 0 ? cur : cur + 1;
   const bottom = cur % 2 === 0 ? cur + 1 : cur;
   const a = lyricLines[top];
@@ -355,6 +395,25 @@ function tickLyrics() {
   $("lyricB").innerHTML = b ? lineHtml(b.text, pb) : "";
   $("lyricA").classList.toggle("dim", top !== cur);
   $("lyricB").classList.toggle("dim", bottom !== cur);
+}
+
+// 開唱前倒數：第一句前、或間奏超過 8 秒後，下一句開始前約 4 拍（每拍約 0.7 秒）顯示 4 個點，逐一消失
+const BEAT = 0.7;
+let lastDots = -1;
+function renderCountdown(t, i) {
+  const nextIdx = lyricLines.findIndex((l, k) => k > i && l.text);
+  const next = lyricLines[nextIdx];
+  let dots = 0;
+  if (next) {
+    const prevText = [...lyricLines.slice(0, nextIdx)].reverse().find((l) => l.text);
+    const gapStart = i < 0 || !prevText ? 0 : (lyricLines[i].text ? lyricLines[i].t + 4 : lyricLines[i].t);
+    const longGap = !prevText || next.t - prevText.t > 8;
+    const left = next.t - t;
+    if (longGap && left > 0 && left <= BEAT * 4 && t >= gapStart - 1) dots = Math.ceil(left / BEAT);
+  }
+  if (dots === lastDots) return;
+  lastDots = dots;
+  $("countdown").innerHTML = "<i></i>".repeat(dots);
 }
 
 // ---------- 進度條 ----------
@@ -402,6 +461,9 @@ $("cRestart").addEventListener("click", () => cmd("restart"));
 $("cSkip").addEventListener("click", () => cmd("skip"));
 $("cFull").addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
 $("cLyrics").addEventListener("click", () => toggleLyrics());
+$("cEarly").addEventListener("click", () => setSongOffset(songOffset + 0.5));
+$("cLate").addEventListener("click", () => setSongOffset(songOffset - 0.5));
+$("cAlign").addEventListener("click", () => alignFirstLine());
 
 let controlsTimer;
 function showControls() {
@@ -446,6 +508,9 @@ document.addEventListener("keydown", (e) => {
   if (k === "n") cmd("skip");
   if (k === "r") cmd("restart");
   if (k === "l") toggleLyrics();
+  if (k === "[" && lyricLines.length) setSongOffset(songOffset - 0.5);
+  if (k === "]" && lyricLines.length) setSongOffset(songOffset + 0.5);
+  if (k === "a" && lyricLines.length) alignFirstLine();
   if (k === "arrowleft" || k === "arrowright") {
     player.seekTo(Math.max(0, player.getCurrentTime() + (k === "arrowleft" ? -5 : 5)), true);
     lastRender = "";
