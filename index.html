@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>點歌平台</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/tv.css">
+</head>
+<body class="tv">
+  <!-- YouTube 播放器：鋪滿整個螢幕 -->
+  <div id="playerWrap" hidden><div id="player"></div></div>
+
+  <!-- 縮放容器：所有東西以 1920×1080 設計，自動縮放到螢幕大小 -->
+  <div id="stage">
+
+    <!-- TV-1 待機畫面 -->
+    <section id="idle" class="screen">
+      <div class="idle-title">
+        <div class="brand-row">
+          <span class="brand-icon" data-icon="mic"></span>
+          <h1>點歌平台</h1>
+        </div>
+        <p class="lead">拿出手機，掃描右邊的 QR Code 就能開始點歌</p>
+        <div class="steps">
+          <div class="step"><span class="num">1</span>掃描 QR Code</div>
+          <div class="step"><span class="num">2</span>選頭像、取暱稱</div>
+          <div class="step"><span class="num">3</span>搜尋並點歌</div>
+        </div>
+      </div>
+      <div class="qr-card">
+        <div class="qr" id="qrBig"></div>
+        <p>掃我點歌</p>
+      </div>
+      <p class="footnote">QR Code 24 小時內有效 · 請保持此頁面開啟</p>
+      <p class="hint" id="activateHint">先用滑鼠點一下畫面：開啟全螢幕，並允許播放聲音</p>
+    </section>
+
+    <!-- TV-2 播放中 -->
+    <section id="playing" class="screen" hidden>
+      <div class="bottom-fade"></div>
+      <div class="requester" id="requester"></div>
+      <div class="mini-qr">
+        <div class="qr" id="qrSmall"></div>
+        <p>掃碼點歌</p>
+      </div>
+      <div class="lyrics" id="lyrics" hidden>
+        <p class="line" id="lyricA"></p>
+        <p class="line right" id="lyricB"></p>
+      </div>
+      <div class="progress"><div class="bar" id="progressBar"></div></div>
+      <div class="paused-badge" id="pausedBadge" hidden>暫停中</div>
+    </section>
+
+    <!-- 需要點一下才能開始有聲播放 -->
+    <div id="clickToStart" hidden>
+      <div class="cts-box">
+        <span class="cts-icon" data-icon="playCircle"></span>
+        <p>點一下畫面開始播放</p>
+        <small>瀏覽器規定：要先點一下才能播放聲音</small>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/tv.js"></script>
+</body>
+</html>

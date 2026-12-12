@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": true,
+        ".write": true,
+        "members": {
+          "$member": {
+            "name": { ".validate": "newData.isString() && newData.val().length <= 8" },
+            "avatar": { ".validate": "newData.isString() && newData.val().length < 60000" }
+          }
+        },
+        "queue": {
+          ".validate": "newData.numChildren() <= 300"
+        }
+      }
+    },
+    "ytcache": {
+      "$key": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChildren(['exp'])"
+      }
+    }
+  }
+}
