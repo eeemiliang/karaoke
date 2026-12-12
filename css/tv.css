@@ -150,3 +150,4 @@ body.has-lyrics .lyric-tools { display: flex; }
   width: 34px; height: 34px; border-radius: 50%; background: var(--highlight);
   box-shadow: 0 0 18px #ffd16699, 0 2px 8px #000c;
 }
+.requester .avatar { font-size: 26px !important; }
