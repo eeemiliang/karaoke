@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js";
-import { ROOM_TTL_HOURS } from "./config.js";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js";
-import { icons } from "./icons.js";
-import qrcode from "./vendor/qrcode.mjs";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121206";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121206";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121206";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121206";
+import { icons } from "./icons.js?v=202612121206";
+import qrcode from "./vendor/qrcode.mjs?v=202612121206";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -229,7 +229,7 @@ async function startSong(song) {
     player.unMute();
   }
   player.loadVideoById(song.videoId);
-  startLyrics(song); // 伴唱版也疊字幕（底部模糊會蓋掉影片內原本的字幕）
+  if (!song.noLyrics) startLyrics(song); // 伴唱版也疊字幕（底部模糊會蓋掉影片內原本的字幕）
   clearTimeout(startCheck);
   startCheck = setTimeout(() => {
     const st = player.getPlayerState?.();
@@ -320,7 +320,8 @@ async function startLyrics(song) {
     else if (song.isKaraoke && res?.duration && vd - res.duration > 1 && vd - res.duration <= 15) songOffset = Math.round((vd - res.duration) * 10) / 10;
   }
   lyricLines = parseLrc(await toTraditional(res?.lrc));
-  if (token !== lyricToken || !lyricLines.length) return;
+  if (token !== lyricToken) return;
+  if (!lyricLines.length) { toast("這首歌在歌詞庫找不到同步歌詞，這首沒有字幕"); return; }
   lyricsOn = lyricsEnabled;
   $("lyrics").hidden = !lyricsOn;
   $("playing").classList.toggle("with-lyrics", lyricsOn);

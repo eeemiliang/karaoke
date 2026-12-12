@@ -48,7 +48,7 @@ export function parseVideoTitle(raw = "", channel = "") {
 }
 
 export function formatDuration(sec) {
-  if (!sec && sec !== 0) return "";
+  if (!sec) return "";
   const s = Math.round(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

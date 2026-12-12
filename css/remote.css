@@ -132,11 +132,11 @@ h2 { font-size: 22px; }
 /* P-2 搜尋 */
 .search-head { display: flex; align-items: center; gap: 10px; }
 .search-box {
-  flex: 1; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; border-radius: 14px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 48px; border-radius: 14px;
   background: var(--bg-card); border: 2px solid var(--brand);
 }
 .search-box > .icon { width: 20px; height: 20px; color: var(--brand); }
-.search-box input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 16px; font-weight: 500; }
+.search-box input { flex: 1; min-width: 0; width: 100%; background: none; border: 0; outline: none; font-size: 16px; font-weight: 500; }
 .search-box input::-webkit-search-cancel-button { display: none; }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-card); }
 .seg button {
@@ -204,7 +204,7 @@ h2 { font-size: 22px; }
 
 /* 手機上的歌詞清單（點一句對齊） */
 .lyric-list {
-  max-height: 248px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  max-height: max(260px, calc(100dvh - 470px)); overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
   margin: 0 -6px; padding: 4px 0; scroll-behavior: smooth; overscroll-behavior: contain;
 }
 .lyric-list button {
@@ -214,4 +214,13 @@ h2 { font-size: 22px; }
 .lyric-list button.cur { color: var(--highlight); font-weight: 700; background: #ffd16614; }
 .lyric-list button.done { opacity: .55; }
 
+.tab-queue { display: flex; flex-direction: column; gap: 18px; }
+.lyric-cands { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.lyric-cands button {
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  background: var(--bg-base); border: 1.5px solid var(--border-subtle);
+}
+.lyric-cands button.on { border: 2px solid var(--brand); background: #3d8bff14; }
+.lyric-cands .q-text b { font-size: 15px; }
+.lyric-cands button.on .radio { background: var(--brand); border-color: var(--brand); }
 body.remote .demo-banner { bottom: auto; top: 4px; font-size: 11px; padding: 3px 10px; }

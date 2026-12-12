@@ -2,15 +2,15 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#0b1020">
   <title>點歌平台 · 遙控器</title>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/common.css">
-  <link rel="stylesheet" href="css/remote.css">
+  <link rel="stylesheet" href="css/common.css?v=202612121206">
+  <link rel="stylesheet" href="css/remote.css?v=202612121206">
 </head>
 <body class="remote">
 
@@ -96,8 +96,13 @@
       <button class="ctl main" id="btnToggle"><span class="ctl-c"><span id="toggleIcon" data-icon="pause"></span></span><small id="toggleLabel">暫停</small></button>
       <button class="ctl" id="btnSkip"><span class="ctl-c"><span data-icon="skip"></span></span><small>切歌</small></button>
     </div>
+    <p class="tv-offline" id="tvOffline" hidden>電視目前離線，重新連線後就會繼續</p>
+    <!-- 有同步歌詞時才出現的分頁：待唱清單／歌詞對齊 -->
+    <div class="seg" id="homeTabs" hidden>
+      <button class="on" data-tab="queue">待唱清單</button>
+      <button data-tab="lyrics">歌詞對齊</button>
+    </div>
     <div class="card sync-card" id="syncCard" hidden>
-      <b>字幕跟歌聲對不上？</b>
       <small class="muted sm">聽到正在唱哪一句，就點那一句，電視字幕會馬上對齊。</small>
       <div class="lyric-list" id="lyricList"></div>
       <div class="row gap10">
@@ -106,16 +111,17 @@
       </div>
       <small class="muted xs" id="syncVal"></small>
     </div>
-    <p class="tv-offline" id="tvOffline" hidden>電視目前離線，重新連線後就會繼續</p>
-    <div class="list-head">
-      <b>待唱清單</b>
-      <small class="muted" id="queueCount">共 0 首</small>
-    </div>
-    <div class="queue" id="queueList"></div>
-    <div class="pager" id="pager" hidden>
-      <button class="btn secondary sm" id="pgPrev">上一頁</button>
-      <small class="muted" id="pgInfo"></small>
-      <button class="btn secondary sm" id="pgNext">下一頁</button>
+    <div class="tab-queue" id="tabQueue">
+      <div class="list-head">
+        <b>待唱清單</b>
+        <small class="muted" id="queueCount">共 0 首</small>
+      </div>
+      <div class="queue" id="queueList"></div>
+      <div class="pager" id="pager" hidden>
+        <button class="btn secondary sm" id="pgPrev">上一頁</button>
+        <small class="muted" id="pgInfo"></small>
+        <button class="btn secondary sm" id="pgNext">下一頁</button>
+      </div>
     </div>
   </section>
 
@@ -148,6 +154,10 @@
     </div>
     <small class="muted sm" id="versionLabel">選擇版本</small>
     <div id="versions"></div>
+    <div id="lyricPick" hidden>
+      <small class="muted sm">歌詞（確認是不是這首歌）</small>
+      <div class="lyric-cands" id="lyricCands"></div>
+    </div>
     <small class="muted sm">點歌方式</small>
     <button class="btn primary block lg" data-mode="normal">點播</button>
     <div class="row gap10">
@@ -198,6 +208,6 @@
     <button class="btn outline-danger block" id="btnLeave">離開點歌</button>
   </section>
 
-  <script type="module" src="js/remote.js"></script>
+  <script type="module" src="js/remote.js?v=202612121206"></script>
 </body>
 </html>
