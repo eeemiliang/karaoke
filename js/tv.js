@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js";
-import { ROOM_TTL_HOURS } from "./config.js";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js";
-import { icons } from "./icons.js";
-import qrcode from "./vendor/qrcode.mjs";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121153";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121153";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121153";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121153";
+import { icons } from "./icons.js?v=202612121153";
+import qrcode from "./vendor/qrcode.mjs?v=202612121153";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));

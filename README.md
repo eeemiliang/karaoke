@@ -36,3 +36,7 @@
 | `database.rules.json` | Firebase 安全規則，貼到 Firebase 控制台 |
 
 UI 依照 Figma 檔「點歌平台 UI」實作。
+
+## 更新網站時
+
+改完程式後執行 `sh tools/bump-version.sh`，更新 CSS／JS 網址後面的版本號，手機和電腦才會下載新版，不會卡在舊的快取。GitHub Pages 本身最多快取 10 分鐘，合併後等幾分鐘再重新整理。
