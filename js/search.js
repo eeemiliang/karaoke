@@ -4,6 +4,19 @@ import { isKaraokeVideo } from "./queue.js";
 
 const LRCLIB = "https://lrclib.net/api";
 
+// 簡體轉繁體（台灣用字）。字典檔約 1MB，第一次用到才下載。
+let converterPromise = null;
+export async function toTraditional(text) {
+  if (!text) return text;
+  try {
+    converterPromise ||= import("./vendor/opencc/cn2t.js").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    return (await converterPromise)(text);
+  } catch (e) {
+    console.warn("簡轉繁失敗", e);
+    return text;
+  }
+}
+
 // ---------- LRCLIB ----------
 export async function searchSongs(q) {
   const res = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(q)}`);
@@ -16,40 +29,47 @@ export async function searchSongs(q) {
     const prev = seen.get(key);
     if (!prev || (!prev.syncedLyrics && s.syncedLyrics)) seen.set(key, s);
   }
+  const conv = await converterPromiseOrLoad();
   return [...seen.values()].slice(0, 30).map((s) => ({
     lrclibId: s.id,
-    title: s.trackName,
-    artist: s.artistName,
-    album: s.albumName || "",
+    title: conv(s.trackName || ""),
+    artist: conv(s.artistName || ""),
+    album: conv(s.albumName || ""),
     duration: s.duration || 0,
     hasSynced: !!s.syncedLyrics,
   }));
 }
 
+async function converterPromiseOrLoad() {
+  await toTraditional("載");
+  try { return await converterPromise; } catch { return (x) => x; }
+}
+
 // 取得同步歌詞（LRC 格式文字）
-export async function fetchLyrics({ lrclibId, title, artist, duration }) {
+// videoDuration：影片長度（秒）。歌詞庫常有同一首歌的好幾個版本，挑長度最接近影片的那一個，時間才對得上。
+export async function fetchLyrics({ lrclibId, title, artist, duration }, videoDuration = 0) {
+  const target = videoDuration || duration || 0;
   try {
+    let chosen = null;
     if (lrclibId) {
       const r = await fetch(`${LRCLIB}/get/${lrclibId}`);
       if (r.ok) {
         const j = await r.json();
-        if (j.syncedLyrics) return j.syncedLyrics;
+        if (j.syncedLyrics) chosen = j;
       }
     }
-    if (!title) return null;
-    const params = new URLSearchParams({ track_name: title, artist_name: artist || "" });
-    if (duration) params.set("duration", Math.round(duration));
-    let r = await fetch(`${LRCLIB}/get?${params}`);
-    if (r.ok) {
-      const j = await r.json();
-      if (j.syncedLyrics) return j.syncedLyrics;
+    // 指定的版本長度跟影片差太多（>4 秒）時，找找看有沒有長度更接近的版本
+    if (title && (!chosen || (target && Math.abs((chosen.duration || 0) - target) > 4))) {
+      const r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(`${title} ${artist || ""}`.trim())}`);
+      if (r.ok) {
+        const key = norm(title);
+        const list = (await r.json()).filter((s) => s.syncedLyrics && (norm(s.trackName).includes(key) || key.includes(norm(s.trackName))));
+        if (target) list.sort((a, b) => Math.abs(a.duration - target) - Math.abs(b.duration - target));
+        const best = list[0];
+        if (best && (!chosen || Math.abs(best.duration - target) < Math.abs((chosen.duration || 0) - target))) chosen = best;
+      }
     }
-    r = await fetch(`${LRCLIB}/search?q=${encodeURIComponent(`${title} ${artist || ""}`.trim())}`);
-    if (r.ok) {
-      const list = await r.json();
-      const hit = list.find((s) => s.syncedLyrics);
-      if (hit) return hit.syncedLyrics;
-    }
+    return chosen ? { lrc: chosen.syncedLyrics, duration: chosen.duration || 0 } : null;
   } catch (e) {
     console.warn("歌詞讀取失敗", e);
   }
@@ -94,8 +114,39 @@ export async function searchYouTube(q, db, max = 10) {
     channel: decode(it.snippet.channelTitle),
     thumb: it.snippet.thumbnails?.medium?.url || it.snippet.thumbnails?.default?.url || "",
   })).map((v) => ({ ...v, isKaraoke: isKaraokeVideo(v.videoTitle, v.channel, KARAOKE_KEYWORDS) }));
+  await addDurations(items);
   if (db) db.set(`ytcache/${key}`, { exp: Date.now() + SEARCH_CACHE_DAYS * 864e5, items }).catch(() => {});
   return items;
+}
+
+// 查影片長度（每次只扣 1 點額度）
+async function addDurations(items) {
+  if (!items.length) return;
+  try {
+    const params = new URLSearchParams({ part: "contentDetails", id: items.map((v) => v.videoId).join(","), key: YOUTUBE_API_KEY });
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params}`);
+    if (!res.ok) return;
+    const j = await res.json();
+    const map = Object.fromEntries((j.items || []).map((it) => [it.id, isoToSec(it.contentDetails?.duration)]));
+    for (const v of items) v.duration = map[v.videoId] || 0;
+  } catch { /* 拿不到長度也沒關係 */ }
+}
+
+function isoToSec(iso = "") {
+  const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0;
+}
+
+// 原唱影片：優先挑長度跟歌詞庫版本最接近的（例如官方音檔、動態歌詞版），字幕時間最準
+function pickOriginal(list, song) {
+  const key = norm(song.title);
+  const cands = list.filter((v) => !v.isKaraoke && norm(v.videoTitle).includes(key));
+  if (!cands.length) return null;
+  if (song.duration) {
+    const close = cands.filter((v) => v.duration && Math.abs(v.duration - song.duration) <= 4);
+    if (close.length) return close.sort((a, b) => Math.abs(a.duration - song.duration) - Math.abs(b.duration - song.duration))[0];
+  }
+  return cands[0];
 }
 
 // 從歌詞庫選好歌之後，自動找「伴唱版」和「原唱 MV」
@@ -105,15 +156,13 @@ export async function findVersions(song, db) {
   const titleKey = norm(song.title);
   const matches = (v) => norm(v.videoTitle).includes(titleKey);
   const karaoke = list.find((v) => v.isKaraoke && matches(v)) || list.find((v) => v.isKaraoke) || null;
-  const original = list.find((v) => !v.isKaraoke && matches(v)) || null;
+  const original = pickOriginal(list, song);
   return { karaoke, original };
 }
 
 export async function findOriginal(song, db) {
-  const list = await searchYouTube(`${song.title} ${song.artist} MV`, db);
-  const titleKey = norm(song.title);
-  return list.find((v) => !v.isKaraoke && norm(v.videoTitle).includes(titleKey))
-    || list.find((v) => !v.isKaraoke) || null;
+  const list = await searchYouTube(`${song.title} ${song.artist} 歌詞`, db);
+  return pickOriginal(list, song) || list.find((v) => !v.isKaraoke) || null;
 }
 
 function norm(s = "") {

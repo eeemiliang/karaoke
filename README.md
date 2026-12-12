@@ -2,7 +2,7 @@
 
 和朋友一起唱歌用的網頁點歌系統：電腦／平板開網頁接電視，朋友用手機掃 QR Code 就能點歌、切歌、暫停。
 
-- 歌曲來源：YouTube（優先找 KTV 伴唱版；找不到就播原唱 MV，並疊上 [LRCLIB](https://lrclib.net) 的同步歌詞）
+- 歌曲來源：YouTube（優先找 KTV 伴唱版，找不到就播原唱 MV），電視上疊加 [LRCLIB](https://lrclib.net) 的同步歌詞，底部模糊蓋掉影片內原本的字幕
 - 即時連動：Firebase Realtime Database（免費方案）
 - 網站：GitHub Pages（純靜態網頁，不用架伺服器）
 

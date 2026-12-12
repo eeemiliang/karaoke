@@ -1,8 +1,8 @@
 // 電視／播放頁
 import { initDb, isDemo, randomId } from "./db.js";
 import { ROOM_TTL_HOURS } from "./config.js";
-import { sortQueue, escapeHtml, avatarHtml } from "./queue.js";
-import { fetchLyrics, parseLrc } from "./search.js";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js";
 import { icons } from "./icons.js";
 import qrcode from "./vendor/qrcode.mjs";
 
@@ -10,9 +10,13 @@ const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
 
 // ---------- 畫面縮放 ----------
+// 以 1920×1080 為基準等比縮放；螢幕比例不同時，畫布會延伸到整個螢幕（元素貼齊四邊）
 function fit() {
   const s = Math.min(innerWidth / 1920, innerHeight / 1080);
-  document.documentElement.style.setProperty("--scale", s);
+  const st = document.documentElement.style;
+  st.setProperty("--scale", s);
+  st.setProperty("--stage-w", `${innerWidth / s}px`);
+  st.setProperty("--stage-h", `${innerHeight / s}px`);
 }
 addEventListener("resize", fit);
 fit();
@@ -164,6 +168,8 @@ function onNowPlaying(v) {
   renderRequester();
   if (!v) {
     if (player) player.stopVideo?.();
+    document.body.classList.remove("show-controls", "paused");
+    $("clickToStart").hidden = true;
     maybeAdvance();
     return;
   }
@@ -215,21 +221,32 @@ async function startSong(song) {
   pausedByUser = false;
   setPaused(false);
   await loadYouTube();
+  // 還沒點過畫面時，瀏覽器只允許「靜音」自動播放：先靜音播放，提示點一下開聲音
+  if (!activated) {
+    player.mute();
+    showClickPrompt("點一下畫面開啟聲音");
+  } else {
+    player.unMute();
+  }
   player.loadVideoById(song.videoId);
-  if (!song.isKaraoke) startLyrics(song);
-  // 瀏覽器擋自動播放時，提示點一下
+  startLyrics(song); // 伴唱版也疊字幕（底部模糊會蓋掉影片內原本的字幕）
   clearTimeout(startCheck);
   startCheck = setTimeout(() => {
     const st = player.getPlayerState?.();
-    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && !pausedByUser) $("clickToStart").hidden = false;
-  }, 2500);
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && !pausedByUser) showClickPrompt("點一下畫面開始播放");
+  }, 3000);
+}
+
+function showClickPrompt(text) {
+  $("ctsTitle").textContent = text;
+  $("clickToStart").hidden = false;
 }
 
 function onPlayerState(e) {
   if (e.data === YT.PlayerState.ENDED) {
     finishSong(nowPlaying?.queueId);
   } else if (e.data === YT.PlayerState.PLAYING) {
-    $("clickToStart").hidden = true;
+    if (activated) $("clickToStart").hidden = true;
     setPaused(false);
   } else if (e.data === YT.PlayerState.PAUSED) {
     setPaused(true);
@@ -238,6 +255,9 @@ function onPlayerState(e) {
 
 function setPaused(p) {
   $("pausedBadge").hidden = !p;
+  $("cPlay").innerHTML = p ? icons.play : icons.pause;
+  document.body.classList.toggle("paused", p);
+  if (p) showControls();
   if (roomId) db.update(`${room}/state`, { paused: p });
 }
 
@@ -250,8 +270,8 @@ function onPlayerError(e) {
 
 // ---------- 遙控指令 ----------
 function onControl(c) {
+  if (lastControlId === null) { lastControlId = c?.id || "none"; return; } // 開頁前的舊指令不執行
   if (!c) return;
-  if (lastControlId === null) { lastControlId = c.id; return; } // 開頁前的舊指令不執行
   if (c.id === lastControlId) return;
   lastControlId = c.id;
   if (!nowPlaying || !player) return;
@@ -261,6 +281,10 @@ function onControl(c) {
     else { pausedByUser = false; player.playVideo(); }
   } else if (c.type === "skip") {
     finishSong();
+  } else if (c.type === "lyricsShift") {
+    setSongOffset(songOffset + (+c.delta || 0));
+  } else if (c.type === "lyricsAlign") {
+    alignFirstLine();
   } else if (c.type === "restart") {
     player.seekTo(0, true);
     player.playVideo();
@@ -272,17 +296,55 @@ let lyricLines = [];
 let lyricRaf = 0;
 let lyricToken = 0;
 
+let songOffset = 0; // 這首歌的字幕微調（秒，正數＝字幕往後）
+
 async function startLyrics(song) {
   const token = ++lyricToken;
-  const lrc = await fetchLyrics(song);
+  songOffset = song.lyricsOffset ?? 0;
+  // 影片長度：點歌時有存就用，沒有就等播放器讀到
+  let vd = song.videoDuration || 0;
+  for (let i = 0; !vd && i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+    vd = player?.getDuration?.() || 0;
+  }
+  const [res, saved] = await Promise.all([
+    fetchLyrics(song, vd),
+    db.get(`ytcache/sync_${song.videoId}`).catch(() => null),
+  ]);
   if (token !== lyricToken) return;
-  lyricLines = parseLrc(lrc);
-  if (!lyricLines.length) return;
+  if (song.lyricsOffset == null) {
+    if (saved && typeof saved.offset === "number") songOffset = saved.offset;
+    // 伴唱版常在開頭多一段歌名畫面：影片比歌詞版本長幾秒時，先把字幕往後推那麼多秒
+    else if (song.isKaraoke && res?.duration && vd - res.duration > 1 && vd - res.duration <= 15) songOffset = Math.round((vd - res.duration) * 10) / 10;
+  }
+  lyricLines = parseLrc(await toTraditional(res?.lrc));
+  if (token !== lyricToken || !lyricLines.length) return;
   lyricsOn = lyricsEnabled;
   $("lyrics").hidden = !lyricsOn;
   $("playing").classList.toggle("with-lyrics", lyricsOn);
+  $("cLyrics").hidden = false;
+  $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
+  document.body.classList.add("has-lyrics");
+  if (nowPlaying?.queueId === song.queueId) db.update(`${room}/nowPlaying`, { hasLyrics: true, lyricsOffset: songOffset });
   lastRender = "";
   tickLyrics();
+}
+
+// 調整這首歌的字幕時間，並記住（下次點同一部影片會自動套用）
+function setSongOffset(v) {
+  if (!nowPlaying) return;
+  songOffset = Math.round(Math.max(-60, Math.min(60, v)) * 10) / 10;
+  lastRender = "";
+  db.update(`${room}/nowPlaying`, { lyricsOffset: songOffset });
+  db.set(`ytcache/sync_${nowPlaying.videoId}`, { exp: Date.now() + 3650 * 864e5, offset: songOffset }).catch(() => {});
+  toast(`字幕調整：${songOffset > 0 ? "+" : ""}${songOffset.toFixed(1)} 秒`);
+}
+
+// 「歌手開始唱第一句時按」：把第一句對到現在這個時間點（扣掉約 0.3 秒反應時間）
+function alignFirstLine() {
+  const first = lyricLines.find((l) => l.text);
+  if (!first || !player) return;
+  setSongOffset(player.getCurrentTime() - 0.3 - (settings.lyricsDelay || 0) - first.t);
 }
 
 function stopLyrics() {
@@ -292,6 +354,10 @@ function stopLyrics() {
   $("lyrics").hidden = true;
   $("playing").classList.remove("with-lyrics");
   $("lyricA").innerHTML = $("lyricB").innerHTML = "";
+  $("countdown").innerHTML = "";
+  lastDots = -1;
+  $("cLyrics").hidden = true;
+  document.body.classList.remove("has-lyrics");
 }
 
 let lyricsEnabled = true;
@@ -306,7 +372,7 @@ function lineHtml(text, p) {
 function tickLyrics() {
   lyricRaf = requestAnimationFrame(tickLyrics);
   if (!player?.getCurrentTime || !lyricLines.length) return;
-  const t = player.getCurrentTime() - (settings.lyricsDelay || 0);
+  const t = player.getCurrentTime() - (settings.lyricsDelay || 0) - songOffset;
   let i = -1;
   for (let k = 0; k < lyricLines.length; k++) { if (lyricLines[k].t <= t) i = k; else break; }
   // 第一句還沒開始：先顯示第一、二句（不上色）
@@ -319,6 +385,7 @@ function tickLyrics() {
     const dur = Math.min(end - curLine.t, Math.max(2, curLine.text.length * 0.45)); // 長間奏不要拖太慢
     p = Math.min(100, ((t - curLine.t) / dur) * 100);
   }
+  renderCountdown(t, i);
   const top = cur % 2 === 0 ? cur : cur + 1;
   const bottom = cur % 2 === 0 ? cur + 1 : cur;
   const a = lyricLines[top];
@@ -334,48 +401,140 @@ function tickLyrics() {
   $("lyricB").classList.toggle("dim", bottom !== cur);
 }
 
+// 開唱前倒數：第一句前、或間奏超過 8 秒後，下一句開始前約 4 拍（每拍約 0.7 秒）顯示 4 個點，逐一消失
+const BEAT = 0.7;
+let lastDots = -1;
+function renderCountdown(t, i) {
+  const nextIdx = lyricLines.findIndex((l, k) => k > i && l.text);
+  const next = lyricLines[nextIdx];
+  let dots = 0;
+  if (next) {
+    const prevText = [...lyricLines.slice(0, nextIdx)].reverse().find((l) => l.text);
+    const gapStart = i < 0 || !prevText ? 0 : (lyricLines[i].text ? lyricLines[i].t + 4 : lyricLines[i].t);
+    const longGap = !prevText || next.t - prevText.t > 8;
+    const left = next.t - t;
+    if (longGap && left > 0 && left <= BEAT * 4 && t >= gapStart - 1) dots = Math.ceil(left / BEAT);
+  }
+  if (dots === lastDots) return;
+  lastDots = dots;
+  $("countdown").innerHTML = "<i></i>".repeat(dots);
+}
+
 // ---------- 進度條 ----------
 setInterval(() => {
   if (!nowPlaying || !player?.getDuration) return;
   const d = player.getDuration();
   const c = player.getCurrentTime();
   $("progressBar").style.width = d ? `${(c / d) * 100}%` : "0";
-}, 500);
+  if (!seeking) $("seekFill").style.width = d ? `${(c / d) * 100}%` : "0";
+  $("cTime").textContent = `${formatDuration(c)} / ${formatDuration(d)}`;
+}, 250);
 
 // ---------- 點擊：全螢幕＋允許聲音 ----------
-document.addEventListener("click", async () => {
+document.addEventListener("click", () => {
   if (!activated) {
     activated = true;
     $("activateHint").hidden = true;
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    enterFullscreen();
     loadYouTube();
   }
-  if (!$("clickToStart").hidden && player) {
+  if (!$("clickToStart").hidden) {
     $("clickToStart").hidden = true;
-    player.playVideo();
+    if (player) { player.unMute(); player.playVideo(); }
   }
 });
 
-// 鍵盤：空白鍵 暫停／播放、N 切歌、R 重唱、L 字幕開關、F 全螢幕
+function enterFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else enterFullscreen();
+}
+function renderFullBtn() {
+  $("cFull").innerHTML = document.fullscreenElement ? icons.minimize : icons.maximize;
+}
+document.addEventListener("fullscreenchange", renderFullBtn);
+renderFullBtn();
+
+// ---------- 螢幕上的控制列 ----------
+function cmd(type) { onControl({ id: Math.random(), type }); }
+$("cPlay").innerHTML = icons.pause;
+$("cPlay").addEventListener("click", () => cmd("toggle"));
+$("cRestart").addEventListener("click", () => cmd("restart"));
+$("cSkip").addEventListener("click", () => cmd("skip"));
+$("cFull").addEventListener("click", (e) => { e.stopPropagation(); toggleFullscreen(); });
+$("cLyrics").addEventListener("click", () => toggleLyrics());
+$("cEarly").addEventListener("click", () => setSongOffset(songOffset + 0.5));
+$("cLate").addEventListener("click", () => setSongOffset(songOffset - 0.5));
+$("cAlign").addEventListener("click", () => alignFirstLine());
+
+let controlsTimer;
+function showControls() {
+  if (!nowPlaying) return;
+  document.body.classList.add("show-controls");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(() => {
+    if (document.body.classList.contains("paused") || seeking) return;
+    document.body.classList.remove("show-controls");
+  }, 3000);
+}
+
+let seeking = false;
+function seekFromEvent(e) {
+  const r = $("seek").getBoundingClientRect();
+  const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  const d = player?.getDuration?.() || 0;
+  $("seekFill").style.width = `${f * 100}%`;
+  return f * d;
+}
+$("seek").addEventListener("pointerdown", (e) => {
+  if (!player) return;
+  seeking = true;
+  $("seek").setPointerCapture(e.pointerId);
+  seekFromEvent(e);
+});
+$("seek").addEventListener("pointermove", (e) => { if (seeking) seekFromEvent(e); });
+$("seek").addEventListener("pointerup", (e) => {
+  if (!seeking) return;
+  seeking = false;
+  player.seekTo(seekFromEvent(e), true);
+  lastRender = "";
+  showControls();
+});
+
+// 鍵盤：空白鍵 暫停／播放、N 切歌、R 重唱、L 字幕開關、F 全螢幕、←/→ 倒退／快轉 5 秒
 document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
-  if (k === "f") document.documentElement.requestFullscreen?.().catch(() => {});
+  if (k === "f") toggleFullscreen();
   if (!nowPlaying || !player) return;
-  if (k === " ") { e.preventDefault(); onControl({ id: Math.random(), type: "toggle" }); }
-  if (k === "n") onControl({ id: Math.random(), type: "skip" });
-  if (k === "r") onControl({ id: Math.random(), type: "restart" });
-  if (k === "l" && lyricLines.length) {
-    lyricsEnabled = !lyricsEnabled;
-    lyricsOn = lyricsEnabled;
-    $("lyrics").hidden = !lyricsOn;
-    $("playing").classList.toggle("with-lyrics", lyricsOn);
-    toast(lyricsOn ? "字幕：開" : "字幕：關");
+  if (k === " ") { e.preventDefault(); cmd("toggle"); }
+  if (k === "n") cmd("skip");
+  if (k === "r") cmd("restart");
+  if (k === "l") toggleLyrics();
+  if (k === "[" && lyricLines.length) setSongOffset(songOffset - 0.5);
+  if (k === "]" && lyricLines.length) setSongOffset(songOffset + 0.5);
+  if (k === "a" && lyricLines.length) alignFirstLine();
+  if (k === "arrowleft" || k === "arrowright") {
+    player.seekTo(Math.max(0, player.getCurrentTime() + (k === "arrowleft" ? -5 : 5)), true);
+    lastRender = "";
+    showControls();
   }
 });
+
+function toggleLyrics() {
+  if (!lyricLines.length) return;
+  lyricsEnabled = !lyricsEnabled;
+  lyricsOn = lyricsEnabled;
+  $("lyrics").hidden = !lyricsOn;
+  $("playing").classList.toggle("with-lyrics", lyricsOn);
+  $("cLyrics").textContent = lyricsOn ? "字幕：開" : "字幕：關";
+}
 
 // 滑鼠不動 3 秒就隱藏游標
 let cursorTimer;
 document.addEventListener("mousemove", () => {
+  showControls();
   document.body.classList.remove("hide-cursor");
   clearTimeout(cursorTimer);
   cursorTimer = setTimeout(() => document.body.classList.add("hide-cursor"), 3000);
