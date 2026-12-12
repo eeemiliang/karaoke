@@ -114,6 +114,8 @@ export async function searchYouTube(q, db, max = 10) {
     channel: decode(it.snippet.channelTitle),
     thumb: it.snippet.thumbnails?.medium?.url || it.snippet.thumbnails?.default?.url || "",
   })).map((v) => ({ ...v, isKaraoke: isKaraokeVideo(v.videoTitle, v.channel, KARAOKE_KEYWORDS) }));
+  const conv = await converterPromiseOrLoad();
+  for (const v of items) { v.videoTitle = conv(v.videoTitle); v.channel = conv(v.channel); }
   await addDurations(items);
   if (db) db.set(`ytcache/${key}`, { exp: Date.now() + SEARCH_CACHE_DAYS * 864e5, items }).catch(() => {});
   return items;

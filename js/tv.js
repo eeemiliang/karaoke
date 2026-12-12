@@ -398,11 +398,8 @@ function tickLyrics() {
   const curLine = lyricLines[cur];
   const next = lyricLines[cur + 1];
   let p = 0;
-  if (i >= 0 && curLine.text) {
-    const end = next ? next.t : curLine.t + 5;
-    const dur = Math.min(end - curLine.t, Math.max(2, curLine.text.length * 0.45)); // 長間奏不要拖太慢
-    p = Math.min(100, ((t - curLine.t) / dur) * 100);
-  }
+  // 正在唱的那一句整句變黃（不做逐字推算，避免速度跟歌聲不一致）
+  if (i >= 0 && curLine.text) p = 100;
   renderCountdown(t, i);
   const top = cur % 2 === 0 ? cur : cur + 1;
   const bottom = cur % 2 === 0 ? cur + 1 : cur;
