@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>點歌平台 · 遙控器</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/remote.css">
+</head>
+<body class="remote">
+
+  <!-- 載入中 -->
+  <section class="view center" id="vLoading">
+    <p class="muted">連線中…</p>
+  </section>
+
+  <!-- QR Code 失效 -->
+  <section class="view center" id="vInvalid" hidden>
+    <span class="big-icon" data-icon="mic"></span>
+    <h2>這個 QR Code 已經失效</h2>
+    <p class="muted">請重新掃描電視上的 QR Code</p>
+  </section>
+
+  <!-- 已離開 -->
+  <section class="view center" id="vLeft" hidden>
+    <span class="big-icon" data-icon="music"></span>
+    <h2>已離開點歌</h2>
+    <p class="muted">謝謝來唱歌！</p>
+    <button class="btn primary" id="btnRejoin" style="margin-top:24px;width:200px">重新加入</button>
+  </section>
+
+  <!-- P-0 加入（頭像＋暱稱） -->
+  <section class="view" id="vJoin" hidden>
+    <div class="join-head">
+      <div class="brand-sm"><span data-icon="music"></span>點歌平台</div>
+      <h1 id="joinTitle">歡迎來唱歌！</h1>
+      <p class="muted">先選個頭像、取個暱稱，電視上會顯示喔</p>
+    </div>
+    <div class="avatar-pick">
+      <button class="avatar-preview" id="avatarPreview" aria-label="選擇頭像"><span data-icon="camera"></span></button>
+      <div class="row gap12">
+        <label class="btn secondary sm"><span data-icon="camera"></span>拍照
+          <input type="file" accept="image/*" capture="user" id="fileCamera" hidden></label>
+        <label class="btn secondary sm"><span data-icon="image"></span>從相簿選
+          <input type="file" accept="image/*" id="fileAlbum" hidden></label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="nickname" class="muted sm">暱稱</label>
+      <input id="nickname" class="input" maxlength="8" placeholder="輸入你的暱稱" autocomplete="nickname">
+      <small class="muted xs">最多 8 個字</small>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn primary block" id="btnJoin">開始點歌</button>
+  </section>
+
+  <!-- P-0b 頭像裁切 -->
+  <section class="view dark" id="vCrop" hidden>
+    <div class="crop-head">
+      <button class="link muted" id="cropCancel">取消</button>
+      <b>調整頭像</b>
+      <button class="link brand" id="cropDone">完成</button>
+    </div>
+    <div class="crop-area" id="cropArea">
+      <canvas id="cropCanvas"></canvas>
+      <div class="crop-mask"></div>
+    </div>
+    <p class="muted sm center-text">雙指縮放、拖曳調整位置</p>
+    <div class="zoom-row">
+      <span>－</span>
+      <input type="range" id="zoom" min="1" max="4" step="0.01" value="1">
+      <span>＋</span>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn primary block" id="cropUse">使用這張</button>
+  </section>
+
+  <!-- P-1 遙控首頁 -->
+  <section class="view" id="vHome" hidden>
+    <div class="home-head">
+      <span id="meAvatar"></span>
+      <div class="grow">
+        <b class="hello" id="hello">嗨</b>
+        <small class="muted">想唱什麼？</small>
+      </div>
+      <button class="round-btn" id="btnSettings" aria-label="設定"><span data-icon="gear"></span></button>
+    </div>
+    <button class="search-entry" id="btnSearch"><span data-icon="search"></span>搜尋歌名或歌手</button>
+    <div class="controls">
+      <button class="ctl" id="btnRestart"><span class="ctl-c"><span data-icon="restart"></span></span><small>重唱</small></button>
+      <button class="ctl main" id="btnToggle"><span class="ctl-c"><span id="toggleIcon" data-icon="pause"></span></span><small id="toggleLabel">暫停</small></button>
+      <button class="ctl" id="btnSkip"><span class="ctl-c"><span data-icon="skip"></span></span><small>切歌</small></button>
+    </div>
+    <p class="tv-offline" id="tvOffline" hidden>電視目前離線，重新連線後就會繼續</p>
+    <div class="list-head">
+      <b>待唱清單</b>
+      <small class="muted" id="queueCount">共 0 首</small>
+    </div>
+    <div class="queue" id="queueList"></div>
+    <div class="pager" id="pager" hidden>
+      <button class="btn secondary sm" id="pgPrev">上一頁</button>
+      <small class="muted" id="pgInfo"></small>
+      <button class="btn secondary sm" id="pgNext">下一頁</button>
+    </div>
+  </section>
+
+  <!-- P-2 搜尋 -->
+  <section class="view" id="vSearch" hidden>
+    <div class="search-head">
+      <button class="icon-btn" id="searchBack" aria-label="返回"><span data-icon="back"></span></button>
+      <form class="search-box" id="searchForm">
+        <span data-icon="search"></span>
+        <input id="searchInput" type="search" enterkeyhint="search" placeholder="歌名、歌手或兩者" autocomplete="off">
+        <button type="button" class="icon-btn sm" id="searchClear" aria-label="清除"><span data-icon="x"></span></button>
+      </form>
+    </div>
+    <div class="seg" id="seg">
+      <button class="on" data-mode="lyrics">找歌（歌名／歌手）</button>
+      <button data-mode="youtube">YouTube 直接搜尋</button>
+    </div>
+    <small class="muted sm" id="resultLabel">搜尋結果</small>
+    <div class="results" id="results"></div>
+    <small class="muted xs" id="searchTip">找不到想唱的？切換到「YouTube 直接搜尋」試試</small>
+  </section>
+
+  <!-- P-3 選擇版本＋點歌方式（底部面板） -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <section class="sheet" id="vSheet" hidden>
+    <div class="grabber"></div>
+    <div class="sheet-title">
+      <h2 id="sheetTitle"></h2>
+      <small class="muted" id="sheetSub"></small>
+    </div>
+    <small class="muted sm" id="versionLabel">選擇版本</small>
+    <div id="versions"></div>
+    <small class="muted sm">點歌方式</small>
+    <button class="btn primary block lg" data-mode="normal">點播</button>
+    <div class="row gap10">
+      <button class="btn secondary lg grow" data-mode="insert">插播</button>
+      <button class="btn secondary lg grow" data-mode="top">置頂</button>
+    </div>
+  </section>
+
+  <!-- 待唱歌曲操作（點清單裡的歌） -->
+  <section class="sheet" id="vItemSheet" hidden>
+    <div class="grabber"></div>
+    <div class="sheet-title">
+      <h2 id="itemTitle"></h2>
+      <small class="muted" id="itemSub"></small>
+    </div>
+    <div class="row gap10">
+      <button class="btn secondary lg grow" data-act="insert">插播</button>
+      <button class="btn secondary lg grow" data-act="top">置頂</button>
+    </div>
+    <button class="btn danger block lg" data-act="delete">從清單刪除</button>
+  </section>
+
+  <!-- P-4 設定 -->
+  <section class="view" id="vSettings" hidden>
+    <div class="page-head">
+      <button class="icon-btn" id="settingsBack" aria-label="返回"><span data-icon="back"></span></button>
+      <b>設定</b>
+    </div>
+    <div class="card">
+      <small class="muted sm">我的資料</small>
+      <div class="row gap12 center-y">
+        <span id="setAvatar"></span>
+        <b class="grow name-lg" id="setName"></b>
+        <button class="btn secondary" id="btnEditProfile">更改</button>
+      </div>
+    </div>
+    <div class="card">
+      <small class="muted sm">歌詞延遲</small>
+      <div class="delay-row">
+        <button class="step-btn" id="delayMinus">－</button>
+        <div class="delay-val"><b id="delayVal">0 秒</b><small class="muted xs">每次 0.1 秒</small></div>
+        <button class="step-btn" id="delayPlus">＋</button>
+      </div>
+      <p class="muted sm">藍牙喇叭聲音比較慢時，把歌詞往後調，讓字幕跟上歌聲。只影響「原唱 MV＋歌詞」的歌曲。</p>
+      <button class="link brand sm" id="delayReset">恢復預設（0 秒）</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn outline-danger block" id="btnLeave">離開點歌</button>
+  </section>
+
+  <script type="module" src="js/remote.js"></script>
+</body>
+</html>
