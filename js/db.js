@@ -1,6 +1,6 @@
 // 資料庫存取層：正式模式用 Firebase Realtime Database，
 // 沒填設定時改用「示範模式」（存在瀏覽器 localStorage，只能同一台電腦不同分頁測試）。
-import { firebaseConfig, isFirebaseConfigured } from "./config.js?v=202612121650";
+import { firebaseConfig, isFirebaseConfigured } from "./config.js?v=202612121711";
 
 const FIREBASE_VERSION = "13.5.0";
 

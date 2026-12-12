@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121650";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612121650";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121650";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121650";
-import { icons } from "./icons.js?v=202612121650";
-import qrcode from "./vendor/qrcode.mjs?v=202612121650";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121711";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612121711";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121711";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121711";
+import { icons } from "./icons.js?v=202612121711";
+import qrcode from "./vendor/qrcode.mjs?v=202612121711";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -567,6 +567,20 @@ document.addEventListener("mousemove", () => {
   document.body.classList.remove("hide-cursor");
   clearTimeout(cursorTimer);
   cursorTimer = setTimeout(() => document.body.classList.add("hide-cursor"), 3000);
+});
+
+// 滑鼠移進影片（右下角留空處）時立刻收起控制列，才點得到「略過廣告」
+document.addEventListener("mouseover", (e) => {
+  if (e.target.tagName !== "IFRAME") return;
+  if (document.body.classList.contains("paused") || seeking) return;
+  clearTimeout(controlsTimer);
+  document.body.classList.remove("show-controls");
+});
+// 點了影片後把鍵盤焦點拿回來，空白鍵、方向鍵等快捷鍵才繼續有效
+window.addEventListener("blur", () => {
+  setTimeout(() => {
+    if (document.activeElement?.tagName === "IFRAME") { document.activeElement.blur(); window.focus(); }
+  }, 300);
 });
 
 // ---------- 保持螢幕常亮 ----------

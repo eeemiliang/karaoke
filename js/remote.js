@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121650";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121650";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612121650";
-import { icons } from "./icons.js?v=202612121650";
+import { initDb, isDemo, randomId } from "./db.js?v=202612121711";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121711";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612121711";
+import { icons } from "./icons.js?v=202612121711";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -320,9 +320,11 @@ $("btnToggle").addEventListener("click", () => sendControl("toggle"));
 
 // 字幕對不上時的微調（有找到同步歌詞的歌才出現）
 let homeTab = "queue";
+let autoTabSong = null; // 每首歌第一次出現歌詞時，自動切到「歌詞對齊」
 function renderTabs() {
   const hasLyrics = !!(nowPlaying && nowPlaying.hasLyrics);
   if (!hasLyrics) homeTab = "queue";
+  else if (autoTabSong !== nowPlaying.queueId) { autoTabSong = nowPlaying.queueId; homeTab = "lyrics"; }
   $("homeTabs").hidden = !hasLyrics;
   for (const b of $("homeTabs").children) {
     b.classList.toggle("on", b.dataset.tab === homeTab);
