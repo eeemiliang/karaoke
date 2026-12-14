@@ -76,6 +76,24 @@ function buildGraph(s) {
     $("meter").style.width = `${Math.min(100, peak * 140)}%`;
   }, 100);
 
+  // 給電視「自動對齊第一句」用：中間、兩側在人聲頻段（300–3400Hz）的音量
+  const band = (input) => {
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 300;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3400;
+    const an = ctx.createAnalyser(); an.fftSize = 1024;
+    input.connect(hp); hp.connect(lp); lp.connect(an);
+    return an;
+  };
+  const midAn = band(mid), sideAn = band(side);
+  const fbuf = new Float32Array(1024);
+  const db = (an) => {
+    an.getFloatTimeDomainData(fbuf);
+    let sum = 0;
+    for (const v of fbuf) sum += v * v;
+    return Math.max(-100, 10 * Math.log10(sum / fbuf.length + 1e-12));
+  };
+  setInterval(() => { if (nodes) bc.postMessage({ type: "feat", mid: db(midAn), side: db(sideAn) }); }, 50);
+
   nodes = { wet, dry, guide };
   applySettings();
 }

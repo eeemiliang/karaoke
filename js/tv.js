@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140139";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612140139";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140139";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140139";
-import { icons } from "./icons.js?v=202612140139";
-import qrcode from "./vendor/qrcode.mjs?v=202612140139";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140729";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612140729";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140729";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140729";
+import { icons } from "./icons.js?v=202612140729";
+import qrcode from "./vendor/qrcode.mjs?v=202612140729";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -94,7 +94,7 @@ function attachRoom(id) {
   }));
   unsubs.push(db.on(`${room}/queue`, (v) => { queue = sortQueue(v); maybeAdvance(); }));
   unsubs.push(db.on(`${room}/members`, (v) => { members = v || {}; renderRequester(); }));
-  unsubs.push(db.on(`${room}/settings`, (v) => { settings = { lyricsDelay: 0, ...(v || {}) }; sendVocalSettings(); }));
+  unsubs.push(db.on(`${room}/settings`, (v) => { settings = { lyricsDelay: 0, ...(v || {}) }; sendVocalSettings(); renderVocalBtn(); }));
   unsubs.push(db.on(`${room}/nowPlaying`, (v) => onNowPlaying(v)));
   unsubs.push(db.on(`${room}/control`, (v) => onControl(v)));
 }
@@ -314,6 +314,7 @@ async function startLyrics(song) {
     db.get(`ytcache/sync_${song.videoId}`).catch(() => null),
   ]);
   if (token !== lyricToken) return;
+  const hasSaved = song.lyricsOffset != null || (saved && typeof saved.offset === "number");
   if (song.lyricsOffset == null) {
     if (saved && typeof saved.offset === "number") songOffset = saved.offset;
     // 伴唱版常在開頭多一段歌名畫面：影片比歌詞版本長幾秒時，先把字幕往後推那麼多秒
@@ -333,18 +334,23 @@ async function startLyrics(song) {
     // 把歌詞傳給手機，讓大家點「現在唱到的那一句」來對齊
     db.set(`${room}/lyrics`, { queueId: song.queueId, lines: lyricLines.map((l, i) => ({ i, text: l.text })).filter((l) => l.text) });
   }
+  // 這首歌還沒對齊過 → 有分享音訊的話自動對齊第一句
+  autoAlign = null;
+  const firstLine = lyricLines.find((l) => l.text);
+  if (!hasSaved && firstLine) startAutoAlign(song, firstLine.t);
   lastRender = "";
   tickLyrics();
 }
 
 // 調整這首歌的字幕時間，並記住（下次點同一部影片會自動套用）
-function setSongOffset(v) {
+function setSongOffset(v, label = "字幕調整") {
   if (!nowPlaying) return;
+  autoAlign = null; // 手動調過就不再自動對齊
   songOffset = Math.round(Math.max(-60, Math.min(60, v)) * 10) / 10;
   lastRender = "";
   db.update(`${room}/nowPlaying`, { lyricsOffset: songOffset });
   db.set(`ytcache/sync_${nowPlaying.videoId}`, { exp: Date.now() + 3650 * 864e5, offset: songOffset }).catch(() => {});
-  toast(`字幕調整：${songOffset > 0 ? "+" : ""}${songOffset.toFixed(1)} 秒`);
+  toast(`${label}：${songOffset > 0 ? "+" : ""}${songOffset.toFixed(1)} 秒`);
 }
 
 let lastLineSent = null;
@@ -557,7 +563,7 @@ $("seek").addEventListener("pointerup", (e) => {
 document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "f") toggleFullscreen();
-  if (k === "v") openVocalEngine();
+  if (k === "v") onVocalButton();
   if (!nowPlaying || !player) return;
   if (k === " ") { e.preventDefault(); cmd("toggle"); }
   if (k === "n") cmd("skip");
@@ -611,32 +617,88 @@ let vocalRunning = false, vocalSeen = 0, vocalWin = null;
 function sendVocalSettings() {
   vocalBc?.postMessage({ type: "settings", settings: { on: settings.vocalOn !== false, guide: settings.vocalGuide || 0 } });
 }
+function renderVocalBtn() {
+  $("cVocal").textContent = !vocalRunning ? "去人聲" : settings.vocalOn !== false ? "人聲：已消除" : "人聲：原聲";
+}
 function setVocalRunning(r) {
   if (r === vocalRunning) return;
   vocalRunning = r;
-  $("cVocal").textContent = r ? "去人聲：運作中" : "去人聲";
+  renderVocalBtn();
   if (roomId) db.update(`${room}/state`, { vocalEngine: r });
 }
 if (vocalBc) {
   vocalBc.onmessage = (e) => {
-    if (e.data?.type === "hello") sendVocalSettings();
-    if (e.data?.type === "status") { vocalSeen = Date.now(); setVocalRunning(!!e.data.running); }
+    const m = e.data;
+    if (m?.type === "hello") sendVocalSettings();
+    if (m?.type === "status") { vocalSeen = Date.now(); setVocalRunning(!!m.running); }
+    if (m?.type === "feat") onAudioFeat(m);
   };
   setInterval(() => { if (vocalRunning && Date.now() - vocalSeen > 6000) setVocalRunning(false); }, 2000);
 }
-function openVocalEngine() {
-  const isChromium = !!navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand));
-  if (!isChromium || !navigator.mediaDevices?.getDisplayMedia) {
-    toast("去人聲需要電腦版 Chrome 或 Edge");
+const vocalSupported = !!(navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand)) && navigator.mediaDevices?.getDisplayMedia);
+// 按「去人聲」：已經在分享音訊 → 直接切換人聲開關；還沒 → 先跳出教學
+function onVocalButton() {
+  if (!vocalSupported) { toast("去人聲需要電腦版 Chrome 或 Edge"); return; }
+  if (vocalRunning) {
+    const on = settings.vocalOn === false;
+    db.update(`${room}/settings`, { vocalOn: on });
+    toast(on ? "人聲：已消除" : "人聲：原聲");
     return;
   }
+  $("vocalTutorial").hidden = false;
+}
+function openVocalEngine() {
   if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
-  vocalWin = window.open("vocal.html?v=202612140139", "karaoke-vocal", "popup,width=520,height=620");
+  vocalWin = window.open("vocal.html?v=202612140729", "karaoke-vocal", "popup,width=520,height=620");
   if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
 }
+$("vocalTutorialOk").addEventListener("click", (e) => {
+  e.stopPropagation();
+  $("vocalTutorial").hidden = true;
+  openVocalEngine();
+});
 // 不支援的瀏覽器（Safari、手機、電視內建瀏覽器）直接不顯示按鈕
-$("cVocal").hidden = !(navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand)) && navigator.mediaDevices?.getDisplayMedia);
-$("cVocal").addEventListener("click", (e) => { e.stopPropagation(); openVocalEngine(); });
+$("cVocal").hidden = !vocalSupported;
+$("cVocal").addEventListener("click", (e) => { e.stopPropagation(); onVocalButton(); });
+
+// ---------- 用分享的音訊自動對齊第一句 ----------
+// 小視窗每 0.05 秒回報一次「中間聲道」和「兩側聲道」在人聲頻段（300–3400Hz）的音量。
+// 原唱：人聲在中間，開唱時「中間比兩側大聲」會突然變明顯。
+// 伴唱：只有導唱放在單一聲道的影片，「兩側」才會在開唱時突然變大聲；沒有導唱就對不到，維持原本的時間。
+let autoAlign = null; // { queueId, first, karaoke, feats: [] }
+function startAutoAlign(song, firstT) {
+  autoAlign = { queueId: song.queueId, first: firstT, karaoke: !!song.isKaraoke, feats: [] };
+}
+function onAudioFeat(m) {
+  const a = autoAlign;
+  if (!a || !player?.getCurrentTime || nowPlaying?.queueId !== a.queueId) return;
+  if (document.body.classList.contains("ad") || player.getPlayerState?.() !== YT.PlayerState.PLAYING) return;
+  const cur = player.getCurrentTime() - 0.12; // 扣掉擷取和傳送的延遲
+  a.feats.push({ t: cur, s: a.karaoke ? m.side : m.mid - m.side });
+  const p = a.first + songOffset;
+  if (cur > p + 7) { autoAlign = null; analyzeAutoAlign(a, p); }
+}
+function analyzeAutoAlign(a, p) {
+  const feats = a.feats.sort((x, y) => x.t - y.t);
+  const mean = (from, to) => {
+    let sum = 0, n = 0;
+    for (const f of feats) if (f.t >= from && f.t < to) { sum += f.s; n++; }
+    return n >= 6 ? sum / n : null;
+  };
+  const span = a.karaoke ? 5 : 8;
+  let best = null;
+  for (let t = Math.max(0.5, p - span); t <= p + 5; t += 0.1) {
+    const pre = mean(t - 1.5, t), post = mean(t, t + 1);
+    if (pre == null || post == null) continue;
+    const jump = post - pre;
+    if (!best || jump > best.jump) best = { t, jump };
+  }
+  const need = a.karaoke ? 8 : 4; // 伴唱比較容易誤判，門檻拉高
+  if (!best || best.jump < need) return;
+  const next = best.t - a.first;
+  if (Math.abs(next - songOffset) < 0.3) return;
+  setSongOffset(next, "已用音訊自動對齊第一句");
+}
 
 // ---------- 保持螢幕常亮 ----------
 let wakeLock = null;
