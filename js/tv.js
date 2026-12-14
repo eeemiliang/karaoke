@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140126";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612140126";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140126";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140126";
-import { icons } from "./icons.js?v=202612140126";
-import qrcode from "./vendor/qrcode.mjs?v=202612140126";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140139";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612140139";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140139";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140139";
+import { icons } from "./icons.js?v=202612140139";
+import qrcode from "./vendor/qrcode.mjs?v=202612140139";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -631,9 +631,11 @@ function openVocalEngine() {
     return;
   }
   if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
-  vocalWin = window.open("vocal.html?v=202612140126", "karaoke-vocal", "popup,width=520,height=620");
+  vocalWin = window.open("vocal.html?v=202612140139", "karaoke-vocal", "popup,width=520,height=620");
   if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
 }
+// 不支援的瀏覽器（Safari、手機、電視內建瀏覽器）直接不顯示按鈕
+$("cVocal").hidden = !(navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand)) && navigator.mediaDevices?.getDisplayMedia);
 $("cVocal").addEventListener("click", (e) => { e.stopPropagation(); openVocalEngine(); });
 
 // ---------- 保持螢幕常亮 ----------
