@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/common.css?v=202612140729">
-  <link rel="stylesheet" href="css/remote.css?v=202612140729">
+  <link rel="stylesheet" href="css/common.css?v=202612140743">
+  <link rel="stylesheet" href="css/remote.css?v=202612140743">
 </head>
 <body class="remote">
 
@@ -95,6 +95,7 @@
       <button class="ctl" id="btnRestart"><span class="ctl-c"><span data-icon="restart"></span></span><small>重唱</small></button>
       <button class="ctl main" id="btnToggle"><span class="ctl-c"><span id="toggleIcon" data-icon="pause"></span></span><small id="toggleLabel">暫停</small></button>
       <button class="ctl" id="btnSkip"><span class="ctl-c"><span data-icon="skip"></span></span><small>切歌</small></button>
+      <button class="ctl" id="btnVocal"><span class="ctl-c"><span id="vocalIcon" data-icon="mic"></span></span><small id="vocalLabel">去人聲</small></button>
     </div>
     <p class="tv-offline" id="tvOffline" hidden>電視目前離線，重新連線後就會繼續</p>
     <!-- 有同步歌詞時才出現的分頁：待唱清單／歌詞對齊 -->
@@ -220,6 +221,6 @@
     <button class="btn outline-danger block" id="btnLeave">離開點歌</button>
   </section>
 
-  <script type="module" src="js/remote.js?v=202612140729"></script>
+  <script type="module" src="js/remote.js?v=202612140743"></script>
 </body>
 </html>

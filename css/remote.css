@@ -227,3 +227,6 @@ body.remote .demo-banner { bottom: auto; top: 4px; font-size: 11px; padding: 3px
 
 .vocal-guide { display: flex; flex-direction: column; gap: 8px; }
 .vocal-guide input { width: 100%; accent-color: var(--brand); }
+
+.ctl.off { opacity: .45; }
+.ctl.on .ctl-c { background: var(--brand-2); }

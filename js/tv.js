@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140729";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612140729";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140729";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140729";
-import { icons } from "./icons.js?v=202612140729";
-import qrcode from "./vendor/qrcode.mjs?v=202612140729";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140743";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612140743";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140743";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140743";
+import { icons } from "./icons.js?v=202612140743";
+import qrcode from "./vendor/qrcode.mjs?v=202612140743";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -510,7 +510,16 @@ function toggleFullscreen() {
 function renderFullBtn() {
   $("cFull").innerHTML = document.fullscreenElement ? icons.minimize : icons.maximize;
 }
-document.addEventListener("fullscreenchange", renderFullBtn);
+document.addEventListener("fullscreenchange", () => {
+  renderFullBtn();
+  // 分頁正在分享音訊（去人聲）時，Chrome 只會讓畫面填滿「分頁」而不是整個螢幕，
+  // 這是 Chrome 的規定，網頁改不了；按鍵盤 F11 讓整個瀏覽器全螢幕就可以了。
+  setTimeout(() => {
+    if (document.fullscreenElement && vocalRunning && window.innerHeight < screen.height - 40) {
+      toast("分享音訊時 Chrome 只能在分頁內全螢幕，請按鍵盤 F11 讓整個畫面全螢幕");
+    }
+  }, 400);
+});
 renderFullBtn();
 
 // ---------- 螢幕上的控制列 ----------
@@ -649,7 +658,7 @@ function onVocalButton() {
 }
 function openVocalEngine() {
   if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
-  vocalWin = window.open("vocal.html?v=202612140729", "karaoke-vocal", "popup,width=520,height=620");
+  vocalWin = window.open("vocal.html?v=202612140743", "karaoke-vocal", "popup,width=520,height=620");
   if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
 }
 $("vocalTutorialOk").addEventListener("click", (e) => {
