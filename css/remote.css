@@ -224,3 +224,6 @@ h2 { font-size: 22px; }
 .lyric-cands .q-text b { font-size: 15px; }
 .lyric-cands button.on .radio { background: var(--brand); border-color: var(--brand); }
 body.remote .demo-banner { bottom: auto; top: 4px; font-size: 11px; padding: 3px 10px; }
+
+.vocal-guide { display: flex; flex-direction: column; gap: 8px; }
+.vocal-guide input { width: 100%; accent-color: var(--brand); }

@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121730";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612121730";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612121730";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612121730";
-import { icons } from "./icons.js?v=202612121730";
-import qrcode from "./vendor/qrcode.mjs?v=202612121730";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140139";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612140139";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140139";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140139";
+import { icons } from "./icons.js?v=202612140139";
+import qrcode from "./vendor/qrcode.mjs?v=202612140139";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -94,7 +94,7 @@ function attachRoom(id) {
   }));
   unsubs.push(db.on(`${room}/queue`, (v) => { queue = sortQueue(v); maybeAdvance(); }));
   unsubs.push(db.on(`${room}/members`, (v) => { members = v || {}; renderRequester(); }));
-  unsubs.push(db.on(`${room}/settings`, (v) => { settings = { lyricsDelay: 0, ...(v || {}) }; }));
+  unsubs.push(db.on(`${room}/settings`, (v) => { settings = { lyricsDelay: 0, ...(v || {}) }; sendVocalSettings(); }));
   unsubs.push(db.on(`${room}/nowPlaying`, (v) => onNowPlaying(v)));
   unsubs.push(db.on(`${room}/control`, (v) => onControl(v)));
 }
@@ -557,6 +557,7 @@ $("seek").addEventListener("pointerup", (e) => {
 document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "f") toggleFullscreen();
+  if (k === "v") openVocalEngine();
   if (!nowPlaying || !player) return;
   if (k === " ") { e.preventDefault(); cmd("toggle"); }
   if (k === "n") cmd("skip");
@@ -603,6 +604,39 @@ window.addEventListener("blur", () => {
     if (document.activeElement?.tagName === "IFRAME") { document.activeElement.blur(); window.focus(); }
   }, 300);
 });
+
+// ---------- 去人聲（實驗）：另開一個小視窗擷取這個分頁的聲音來處理 ----------
+const vocalBc = "BroadcastChannel" in window ? new BroadcastChannel("karaoke-vocal") : null;
+let vocalRunning = false, vocalSeen = 0, vocalWin = null;
+function sendVocalSettings() {
+  vocalBc?.postMessage({ type: "settings", settings: { on: settings.vocalOn !== false, guide: settings.vocalGuide || 0 } });
+}
+function setVocalRunning(r) {
+  if (r === vocalRunning) return;
+  vocalRunning = r;
+  $("cVocal").textContent = r ? "去人聲：運作中" : "去人聲";
+  if (roomId) db.update(`${room}/state`, { vocalEngine: r });
+}
+if (vocalBc) {
+  vocalBc.onmessage = (e) => {
+    if (e.data?.type === "hello") sendVocalSettings();
+    if (e.data?.type === "status") { vocalSeen = Date.now(); setVocalRunning(!!e.data.running); }
+  };
+  setInterval(() => { if (vocalRunning && Date.now() - vocalSeen > 6000) setVocalRunning(false); }, 2000);
+}
+function openVocalEngine() {
+  const isChromium = !!navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand));
+  if (!isChromium || !navigator.mediaDevices?.getDisplayMedia) {
+    toast("去人聲需要電腦版 Chrome 或 Edge");
+    return;
+  }
+  if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
+  vocalWin = window.open("vocal.html?v=202612140139", "karaoke-vocal", "popup,width=520,height=620");
+  if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
+}
+// 不支援的瀏覽器（Safari、手機、電視內建瀏覽器）直接不顯示按鈕
+$("cVocal").hidden = !(navigator.userAgentData?.brands?.some((b) => /Chrom|Edge/i.test(b.brand)) && navigator.mediaDevices?.getDisplayMedia);
+$("cVocal").addEventListener("click", (e) => { e.stopPropagation(); openVocalEngine(); });
 
 // ---------- 保持螢幕常亮 ----------
 let wakeLock = null;

@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/common.css?v=202612121730">
-  <link rel="stylesheet" href="css/remote.css?v=202612121730">
+  <link rel="stylesheet" href="css/common.css?v=202612140139">
+  <link rel="stylesheet" href="css/remote.css?v=202612140139">
 </head>
 <body class="remote">
 
@@ -204,10 +204,22 @@
       <p class="muted sm">藍牙喇叭聲音比較慢時，把歌詞往後調，讓字幕跟上歌聲。</p>
       <button class="link brand sm" id="delayReset">恢復預設（0 秒）</button>
     </div>
+    <div class="card">
+      <small class="muted sm">去人聲（實驗）</small>
+      <div class="row gap12 center-y">
+        <b class="grow" id="vocalState">去人聲</b>
+        <button class="btn secondary" id="vocalToggle">關閉</button>
+      </div>
+      <label class="vocal-guide">
+        <span class="muted sm">導唱音量 <b id="guideVal">0%</b></span>
+        <input type="range" id="guideRange" min="0" max="100" step="5" value="0">
+      </label>
+      <p class="muted sm" id="vocalHint">要先在電腦的電視畫面按控制列的「去人聲」啟動。</p>
+    </div>
     <div class="spacer"></div>
     <button class="btn outline-danger block" id="btnLeave">離開點歌</button>
   </section>
 
-  <script type="module" src="js/remote.js?v=202612121730"></script>
+  <script type="module" src="js/remote.js?v=202612140139"></script>
 </body>
 </html>

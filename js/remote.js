@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612121730";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612121730";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612121730";
-import { icons } from "./icons.js?v=202612121730";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140139";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140139";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140139";
+import { icons } from "./icons.js?v=202612140139";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -250,9 +250,9 @@ function enterHome() {
   db.on(`${room}/meta`, (m) => { if (!m || m.expiresAt < db.now()) show("vInvalid"); });
   db.on(`${room}/queue`, (v) => { queue = sortQueue(v); renderQueue(); });
   db.on(`${room}/nowPlaying`, (v) => { nowPlaying = v; renderQueue(); renderSync(); });
-  db.on(`${room}/state`, (s) => renderToggle(!!s?.paused));
+  db.on(`${room}/state`, (s) => { renderToggle(!!s?.paused); renderVocal({ running: !!s?.vocalEngine }); });
   db.on(`${room}/tv`, (t) => { $("tvOffline").hidden = !t || t.online !== false; });
-  db.on(`${room}/settings`, (s) => renderDelay(s?.lyricsDelay || 0));
+  db.on(`${room}/settings`, (s) => { renderDelay(s?.lyricsDelay || 0); renderVocal({ on: s?.vocalOn !== false, guide: s?.vocalGuide || 0 }); });
 }
 
 let meUnsub = null;
@@ -659,6 +659,19 @@ const setDelay = (d) => db.update(`${room}/settings`, { lyricsDelay: Math.round(
 $("delayMinus").addEventListener("click", () => setDelay(delay - 0.1));
 $("delayPlus").addEventListener("click", () => setDelay(delay + 0.1));
 $("delayReset").addEventListener("click", () => setDelay(0));
+// 去人聲（實驗）
+const vocal = { running: false, on: true, guide: 0 };
+function renderVocal(v) {
+  Object.assign(vocal, v);
+  $("vocalState").textContent = !vocal.running ? "電視還沒啟動" : vocal.on ? "去人聲：開" : "去人聲：關";
+  $("vocalToggle").textContent = vocal.on ? "關閉" : "開啟";
+  $("vocalHint").hidden = vocal.running;
+  if (document.activeElement !== $("guideRange")) $("guideRange").value = Math.round(vocal.guide * 100);
+  $("guideVal").textContent = `${Math.round(vocal.guide * 100)}%`;
+}
+$("vocalToggle").addEventListener("click", () => db.update(`${room}/settings`, { vocalOn: !vocal.on }));
+$("guideRange").addEventListener("input", (e) => { $("guideVal").textContent = `${e.target.value}%`; });
+$("guideRange").addEventListener("change", (e) => db.update(`${room}/settings`, { vocalGuide: Number(e.target.value) / 100 }));
 $("settingsBack").addEventListener("click", () => history.back());
 $("btnEditProfile").addEventListener("click", () => openJoin(true));
 $("btnLeave").addEventListener("click", async () => {
