@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140746";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612140746";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140746";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140746";
-import { icons } from "./icons.js?v=202612140746";
-import qrcode from "./vendor/qrcode.mjs?v=202612140746";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140748";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612140748";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140748";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140748";
+import { icons } from "./icons.js?v=202612140748";
+import qrcode from "./vendor/qrcode.mjs?v=202612140748";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -627,7 +627,7 @@ function sendVocalSettings() {
   vocalBc?.postMessage({ type: "settings", settings: { on: settings.vocalOn !== false, guide: settings.vocalGuide || 0 } });
 }
 function renderVocalBtn() {
-  $("cVocal").textContent = !vocalRunning ? "去人聲" : settings.vocalOn !== false ? "人聲：已消除" : "人聲：原聲";
+  $("cVocal").textContent = !vocalRunning ? "去人聲" : settings.vocalOn !== false ? "伴奏" : "原聲";
 }
 function setVocalRunning(r) {
   if (r === vocalRunning) return;
@@ -651,14 +651,14 @@ function onVocalButton() {
   if (vocalRunning) {
     const on = settings.vocalOn === false;
     db.update(`${room}/settings`, { vocalOn: on });
-    toast(on ? "人聲：已消除" : "人聲：原聲");
+    toast(on ? "伴奏" : "原聲");
     return;
   }
   $("vocalTutorial").hidden = false;
 }
 function openVocalEngine() {
   if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
-  vocalWin = window.open("vocal.html?v=202612140746", "karaoke-vocal", "popup,width=520,height=620");
+  vocalWin = window.open("vocal.html?v=202612140748", "karaoke-vocal", "popup,width=520,height=620");
   if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
 }
 $("vocalTutorialOk").addEventListener("click", (e) => {

@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140746";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140746";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140746";
-import { icons } from "./icons.js?v=202612140746";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140748";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140748";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140748";
+import { icons } from "./icons.js?v=202612140748";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
