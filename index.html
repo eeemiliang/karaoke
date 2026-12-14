@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/common.css?v=202612140139">
-  <link rel="stylesheet" href="css/tv.css?v=202612140139">
+  <link rel="stylesheet" href="css/common.css?v=202612140729">
+  <link rel="stylesheet" href="css/tv.css?v=202612140729">
 </head>
 <body class="tv">
   <!-- YouTube 播放器：鋪滿整個螢幕 -->
@@ -78,6 +78,20 @@
       <div class="paused-badge" id="pausedBadge" hidden>暫停中</div>
     </section>
 
+    <!-- 去人聲：第一次設定的教學 -->
+    <div id="vocalTutorial" class="modal" hidden>
+      <div class="modal-box">
+        <h2>開啟去人聲（第一次要設定）</h2>
+        <ol>
+          <li>按下面的「我知道了」，會跳出一個小視窗，按裡面的<b>「開始」</b>。</li>
+          <li>Chrome 會問要分享什麼：選上方的<b>「分頁」</b>，點<b>「點歌平台」</b>這個分頁。</li>
+          <li>確認下方的<b>「同時分享分頁音訊」</b>是打開的，再按<b>「分享」</b>。</li>
+          <li>小視窗<b>不要關</b>（可以縮小）。之後按「去人聲」就能直接切換人聲開關，不用重新分享；把小視窗關掉才需要重新設定。</li>
+        </ol>
+        <button class="btn-primary" id="vocalTutorialOk">我知道了</button>
+      </div>
+    </div>
+
     <!-- 需要點一下才能開始有聲播放 -->
     <div id="clickToStart" hidden>
       <div class="cts-box">
@@ -88,6 +102,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/tv.js?v=202612140139"></script>
+  <script type="module" src="js/tv.js?v=202612140729"></script>
 </body>
 </html>
