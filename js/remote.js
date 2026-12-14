@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140743";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140743";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140743";
-import { icons } from "./icons.js?v=202612140743";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140746";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140746";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140746";
+import { icons } from "./icons.js?v=202612140746";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -673,7 +673,7 @@ function renderVocal(v) {
   b.classList.toggle("off", !vocal.running);
   b.classList.toggle("on", vocal.running && vocal.on);
   $("vocalIcon").innerHTML = vocal.running && vocal.on ? icons.micOff : icons.mic;
-  $("vocalLabel").textContent = !vocal.running ? "去人聲" : vocal.on ? "已消人聲" : "原聲";
+  $("vocalLabel").textContent = vocal.running && vocal.on ? "伴奏" : "原聲";
 }
 $("btnVocal").addEventListener("click", () => {
   if (!vocal.running) { toast("請先在電腦的電視畫面按「去人聲」並分享音訊"); return; }
