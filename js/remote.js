@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140739";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140739";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140739";
-import { icons } from "./icons.js?v=202612140739";
+import { initDb, isDemo, randomId } from "./db.js?v=202612140743";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140743";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140743";
+import { icons } from "./icons.js?v=202612140743";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -668,7 +668,17 @@ function renderVocal(v) {
   $("vocalHint").hidden = vocal.running;
   if (document.activeElement !== $("guideRange")) $("guideRange").value = Math.round(vocal.guide * 100);
   $("guideVal").textContent = `${Math.round(vocal.guide * 100)}%`;
+  // 遙控上的人聲開關
+  const b = $("btnVocal");
+  b.classList.toggle("off", !vocal.running);
+  b.classList.toggle("on", vocal.running && vocal.on);
+  $("vocalIcon").innerHTML = vocal.running && vocal.on ? icons.micOff : icons.mic;
+  $("vocalLabel").textContent = !vocal.running ? "去人聲" : vocal.on ? "已消人聲" : "原聲";
 }
+$("btnVocal").addEventListener("click", () => {
+  if (!vocal.running) { toast("請先在電腦的電視畫面按「去人聲」並分享音訊"); return; }
+  db.update(`${room}/settings`, { vocalOn: !vocal.on });
+});
 $("vocalToggle").addEventListener("click", () => db.update(`${room}/settings`, { vocalOn: !vocal.on }));
 $("guideRange").addEventListener("input", (e) => { $("guideVal").textContent = `${e.target.value}%`; });
 $("guideRange").addEventListener("change", (e) => db.update(`${room}/settings`, { vocalGuide: Number(e.target.value) / 100 }));
