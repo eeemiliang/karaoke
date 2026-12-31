@@ -1,10 +1,10 @@
 // 電視／播放頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140748";
-import { ROOM_TTL_HOURS } from "./config.js?v=202612140748";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612140748";
-import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612140748";
-import { icons } from "./icons.js?v=202612140748";
-import qrcode from "./vendor/qrcode.mjs?v=202612140748";
+import { initDb, isDemo, randomId } from "./db.js?v=202612311214";
+import { ROOM_TTL_HOURS } from "./config.js?v=202612311214";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration } from "./queue.js?v=202612311214";
+import { fetchLyrics, parseLrc, toTraditional } from "./search.js?v=202612311214";
+import { icons } from "./icons.js?v=202612311214";
+import qrcode from "./vendor/qrcode.mjs?v=202612311214";
 
 const $ = (id) => document.getElementById(id);
 document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = icons[el.dataset.icon]));
@@ -658,7 +658,7 @@ function onVocalButton() {
 }
 function openVocalEngine() {
   if (vocalWin && !vocalWin.closed) { vocalWin.focus(); return; }
-  vocalWin = window.open("vocal.html?v=202612140748", "karaoke-vocal", "popup,width=520,height=620");
+  vocalWin = window.open("vocal.html?v=202612311214", "karaoke-vocal", "popup,width=520,height=620");
   if (!vocalWin) toast("瀏覽器擋住了彈出視窗，請允許這個網站開啟彈出式視窗");
 }
 $("vocalTutorialOk").addEventListener("click", (e) => {
