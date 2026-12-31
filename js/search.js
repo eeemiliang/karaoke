@@ -1,6 +1,6 @@
 // 搜尋：LRCLIB（歌詞庫）＋ YouTube Data API
-import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612140748";
-import { isKaraokeVideo } from "./queue.js?v=202612140748";
+import { YOUTUBE_API_KEY, isYouTubeConfigured, KARAOKE_KEYWORDS, SEARCH_CACHE_DAYS } from "./config.js?v=202612311214";
+import { isKaraokeVideo } from "./queue.js?v=202612311214";
 
 const LRCLIB = "https://lrclib.net/api";
 
@@ -9,7 +9,7 @@ let converterPromise = null;
 export async function toTraditional(text) {
   if (!text) return text;
   try {
-    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612140748").then((m) => m.Converter({ from: "cn", to: "tw" }));
+    converterPromise ||= import("./vendor/opencc/cn2t.js?v=202612311214").then((m) => m.Converter({ from: "cn", to: "tw" }));
     return (await converterPromise)(text);
   } catch (e) {
     console.warn("簡轉繁失敗", e);
@@ -45,7 +45,7 @@ export async function searchSongs(q) {
 let simplifiedPromise = null;
 async function simplifiedConverter() {
   try {
-    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612140748").then((m) => m.Converter({ from: "tw", to: "cn" }));
+    simplifiedPromise ||= import("./vendor/opencc/t2cn.js?v=202612311214").then((m) => m.Converter({ from: "tw", to: "cn" }));
     return await simplifiedPromise;
   } catch { return (x) => x; }
 }
@@ -213,15 +213,21 @@ function pickOriginal(list, song) {
   return cands[0];
 }
 
-// 從歌詞庫選好歌之後，自動找「伴唱版」和「原唱 MV」
+// 從歌詞庫選好歌之後，先找「原唱 MV」（推薦）；伴唱版等使用者點了再搜尋，省 YouTube 額度
 export async function findVersions(song, db) {
   const base = `${song.title} ${song.artist}`;
-  const list = await searchYouTube(`${base} 伴唱 KTV`, db);
+  const list = await searchYouTube(base, db);
   const titleKey = norm(song.title);
   const matches = (v) => norm(v.videoTitle).includes(titleKey);
-  const karaoke = list.find((v) => v.isKaraoke && matches(v)) || list.find((v) => v.isKaraoke) || null;
   const original = pickOriginal(list, song);
+  const karaoke = list.find((v) => v.isKaraoke && matches(v)) || null;
   return { karaoke, original };
+}
+
+export async function findKaraoke(song, db) {
+  const list = await searchYouTube(`${song.title} ${song.artist} 伴唱 KTV`, db);
+  const titleKey = norm(song.title);
+  return list.find((v) => v.isKaraoke && norm(v.videoTitle).includes(titleKey)) || list.find((v) => v.isKaraoke) || null;
 }
 
 export async function findOriginal(song, db) {

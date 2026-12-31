@@ -1,8 +1,8 @@
 // 手機遙控頁
-import { initDb, isDemo, randomId } from "./db.js?v=202612140748";
-import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612140748";
-import { searchSongs, searchYouTube, findVersions, findOriginal, findLyricsCandidates } from "./search.js?v=202612140748";
-import { icons } from "./icons.js?v=202612140748";
+import { initDb, isDemo, randomId } from "./db.js?v=202612311214";
+import { sortQueue, escapeHtml, avatarHtml, formatDuration, parseVideoTitle, MODES } from "./queue.js?v=202612311214";
+import { searchSongs, searchYouTube, findVersions, findOriginal, findKaraoke, findLyricsCandidates } from "./search.js?v=202612311214";
+import { icons } from "./icons.js?v=202612311214";
 
 const $ = (id) => document.getElementById(id);
 const fillIcons = (root = document) =>
@@ -500,8 +500,11 @@ async function openVersionSheet(song, preset) {
   try {
     const v = await findVersions(song, db);
     if (sheetSong !== song) return;
+    // 找不到原唱時，自動改找伴唱版
+    if (!v.original && !v.karaoke) v.karaoke = await findKaraoke(song, db).catch(() => null);
+    if (sheetSong !== song) return;
     versions = v;
-    chosen = v.karaoke ? "karaoke" : v.original ? "original" : null;
+    chosen = v.original ? "original" : v.karaoke ? "karaoke" : null;
   } catch (e) {
     if (sheetSong !== song) return;
     versions = { karaoke: null, original: null, error: e.message };
@@ -512,16 +515,17 @@ async function openVersionSheet(song, preset) {
 function verHtml(kind, v) {
   const on = chosen === kind ? " on" : "";
   const thumb = v?.thumb ? `<img class="thumb" src="${escapeHtml(v.thumb)}" alt="">` : `<span class="thumb">${icons.yt}</span>`;
+  const meta = (label) => v ? escapeHtml(`${v.videoTitle} · ${v.channel}`) : versions.searching === kind ? "搜尋中…" : `點一下搜尋${label}`;
   if (kind === "karaoke") {
-    return `<button class="ver${on}" data-kind="karaoke" ${v ? "" : "disabled"}>${thumb}
-      <span class="v-text"><span class="v-name">伴唱版 <span class="tag rec">推薦</span></span>
-      <span class="v-meta">${v ? escapeHtml(`${v.videoTitle} · ${v.channel}`) : "找不到伴唱版"}</span>
+    return `<button class="ver${on}" data-kind="karaoke">${thumb}
+      <span class="v-text"><span class="v-name">伴唱版</span>
+      <span class="v-meta">${meta("伴唱版")}</span>
       <span class="v-note blue">消音伴唱，電視上疊加同步歌詞</span></span>
       <span class="radio">${on ? icons.check : ""}</span></button>`;
   }
   return `<button class="ver${on}" data-kind="original">${thumb}
-    <span class="v-text"><span class="v-name">原唱 MV</span>
-    <span class="v-meta">${v ? escapeHtml(`${v.videoTitle} · ${v.channel}`) : versions.searchingOriginal ? "搜尋中…" : "點一下搜尋原唱 MV"}</span>
+    <span class="v-text"><span class="v-name">原唱 MV <span class="tag rec">推薦</span></span>
+    <span class="v-meta">${meta("原唱 MV")}</span>
     <span class="v-note yellow">會在電視上疊加同步歌詞</span></span>
     <span class="radio">${on ? icons.check : ""}</span></button>`;
 }
@@ -559,7 +563,7 @@ function renderVersions() {
   if (versions.loading) { box.innerHTML = `<div class="empty">正在找 YouTube 影片…</div>`; }
   else if (versions.error) { box.innerHTML = `<div class="empty">${escapeHtml(versions.error)}</div>`; }
   else if (versions.direct) { box.innerHTML = verHtml(versions.karaoke ? "karaoke" : "original", versions.karaoke || versions.original); }
-  else { box.innerHTML = verHtml("karaoke", versions.karaoke) + verHtml("original", versions.original); }
+  else { box.innerHTML = verHtml("original", versions.original) + verHtml("karaoke", versions.karaoke); }
   for (const b of $("vSheet").querySelectorAll("[data-mode]")) b.disabled = !chosen;
 }
 
@@ -567,19 +571,19 @@ $("versions").addEventListener("click", async (e) => {
   const b = e.target.closest(".ver");
   if (!b || b.disabled || versions.direct) return;
   const kind = b.dataset.kind;
-  if (kind === "original" && !versions.original) {
-    if (versions.searchingOriginal) return;
-    versions.searchingOriginal = true;
+  if (!versions[kind]) {
+    if (versions.searching) return;
+    versions.searching = kind;
     renderVersions();
     const song = sheetSong;
     try {
-      const v = await findOriginal(song, db);
+      const v = await (kind === "original" ? findOriginal : findKaraoke)(song, db);
       if (sheetSong !== song) return;
-      versions.original = v;
-      if (!v) toast("找不到原唱 MV");
+      versions[kind] = v;
+      if (!v) toast(kind === "original" ? "找不到原唱 MV" : "找不到伴唱版");
     } catch (err) { toast(err.message); }
-    versions.searchingOriginal = false;
-    if (!versions.original) return renderVersions();
+    versions.searching = null;
+    if (!versions[kind]) return renderVersions();
   }
   chosen = kind;
   renderVersions();
